@@ -434,6 +434,7 @@ function loadInit() {
     // 共鍋費由服務人員判斷，客人這邊不顯示
     d.menu = d.menu.filter(function (m) { return !/共鍋/.test(m.name); });
     G.data = d;
+    if (G.view === 'entry' && (G.entryStep === 'guests' && entryBlocked(G.entryTable) || G.entryStep === 'takeout' && entryBlocked('外帶'))) { G.entryStep = null; G.entryTable = ''; renderEntry(); return d; }
     if (G.view === 'entry' && !$('modal').innerHTML && !/^(tIn|gMore)$/.test((document.activeElement || {}).id || '')) renderEntry();   // 菜單載入後才有桌號清單，補畫上去
     return d;
   });
@@ -478,6 +479,11 @@ function describe(c) {
 /* ---------- 輸入桌號 ---------- */
 // 第一頁選桌號（或外帶）→ 第二頁選人數（外帶是選煮不煮，人數自動＝鍋數）
 // 客人點餐時段（伺服器設定表「客人點餐時間」，預設 11:00-20:30），一律用台灣時間算
+// 菜單還沒載入前先用 1~20 桌畫出來，客人可以馬上選；載入後換成試算表的桌號
+var DEFAULT_TABLES = []; for (var _i = 1; _i <= 20; _i++) DEFAULT_TABLES.push(String(_i));
+function tableList() { return (G.data && G.data.tables) || DEFAULT_TABLES; }
+// 菜單載入後才知道的限制（時段外、總開關、這桌暫停）：客人如果已經先選好桌，退回首頁顯示提示
+function entryBlocked(t) { return !!G.data && (!inHours() || !ctl().all || tableClosed(t)); }
 function guestHours() { return (G.data && G.data.hours) || { from: 660, to: 1230 }; }
 function hoursText() { var h = guestHours(), f = function (x) { return Math.floor(x / 60) + ':' + ('0' + x % 60).slice(-2); }; return f(h.from) + '–' + f(h.to); }
 function inHours() {
@@ -496,7 +502,7 @@ function renderEntry(err) {
   if (Date.now() - (+localStorage.getItem('g_time') || 0) > RESUME_MS) forgetTable();
   G.wasIn = inHours();
   var last = localStorage.getItem('g_table'), lastG = +localStorage.getItem('g_guests') || 0;
-  var tlist = (G.data && G.data.tables) || [];
+  var tlist = tableList();
   var html;
   if (G.entryStep === 'guests') {
     var nums = []; for (var i = 1; i <= 10; i++) nums.push(i);
@@ -576,6 +582,7 @@ function gtl(t) { return isTakeout(t) ? String(t) : t + ' 桌'; }
 // 外帶：先點餐，第一次送出時才開單（名字像 外帶1（煮），跟店員開的一樣）
 function enterTakeout(cook, resumeName) {
   var go = function () {
+    if (!resumeName && entryBlocked('外帶')) { G.entryStep = null; return renderEntry(); }
     if (!resumeName) forgetTable();
     G.table = resumeName || ('外帶（' + (cook ? '煮' : '不煮') + '）');
     G.cart = []; G.order = null; G.pending = []; G.guests = 0; G.tab = null; G.step = 1;
@@ -591,6 +598,7 @@ function enterTable(t, guests) {
   var go = function () {
     var hit = G.data.tables.filter(function (x) { return x.toLowerCase() === t.toLowerCase(); })[0];
     if (!hit) return renderEntry('找不到「' + t + '」這一桌，請確認桌號');
+    if (entryBlocked(hit)) { G.entryStep = null; return renderEntry(); }
     if (G.table !== hit) { G.cart = []; G.order = null; G.pending = []; }
     G.table = hit; G.guests = guests || G.guests || 1; G.tab = null; G.step = 1;
     localStorage.setItem('g_table', hit); localStorage.setItem('g_guests', G.guests); localStorage.setItem('g_time', Date.now());
@@ -931,21 +939,25 @@ function fromQr() {
   getLoc(function (loc) {
     var t = String((loc && loc.parameter && loc.parameter.table) || '').trim();
     if (!t) return;
-    (initP || loadInit()).then(function () {
+    // 不等菜單：先用預設桌號直接帶到選人數；菜單到了如果這桌不能點，會自動退回首頁顯示提示
+    (function () {
       if (G.view !== 'entry' || G.entryStep || $('modal').innerHTML) return;
       var last = localStorage.getItem('g_table');
       var fresh = last && Date.now() - (+localStorage.getItem('g_time') || 0) <= RESUME_MS;
+      var retry = function () { return (initP || loadInit()).then(function () { if (!G.entryStep && G.view === 'entry') fromQr(); }); };
+      if (!G.data && !inHours()) return retry();   // 點餐時間以試算表為準，等菜單到再判斷
       if (!inHours() || !ctl().all) return;   // 不能線上點的時候，首頁會顯示提示
       if (t === '外帶') {
         if (fresh && isTakeout(last)) return;   // 剛剛點過外帶：首頁有「回到外帶」可以按
         if (!tableClosed('外帶')) { G.entryStep = 'takeout'; renderEntry(); }
         return;
       }
-      var hit = G.data.tables.filter(function (x) { return x.toLowerCase() === t.toLowerCase(); })[0];
+      var hit = tableList().filter(function (x) { return x.toLowerCase() === t.toLowerCase(); })[0];
+      if (!hit && !G.data) return retry();   // 預設清單沒有（例如 5-2），等菜單到再判斷
       if (!hit || tableClosed(hit)) return;
       if (fresh && last === hit) return enterTable(hit, +localStorage.getItem('g_guests') || 0);   // 同一桌再掃一次：直接回到點餐
       G.entryTable = hit; G.entryStep = 'guests'; renderEntry();
-    });
+    })();
   });
 }
 loadInit();
