@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>天璽石頭火鍋 點餐</title>
+<script>
+  // 客人點餐 Apps Script 的網址（結尾是 /exec）
+  window.GUEST_API = 'https://script.google.com/macros/s/AKfycbynuJC3om6COROBQP2Y6rx8m-2EFptAD4oap4P3XV4iqPBgiGvL-HBnDgujNcn4YGisDg/exec';
+</script>
+<style>
+  :root {
+    --bg: #f7f3ee; --card: #fff; --ink: #2b2320; --quiet: #8a7d74; --line: #e4dbd2;
+    --brand: #8b4a2b; --brand-soft: #f3e5d0; --busy: #c9672f; --ok: #2f7d4f; --warn: #b8860b; --bad: #b3261e;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; font-size: 16px; }
+  button { font: inherit; color: inherit; border: none; background: none; cursor: pointer; }
+  .hidden { display: none !important; }
+  header { position: sticky; top: 0; z-index: 5; background: var(--brand); color: #fff;
+    display: flex; align-items: center; gap: 8px; padding: 10px 12px; min-height: 52px; }
+  header { flex-wrap: wrap; }
+  .resvstrip { flex: 0 0 calc(100% + 24px); margin: 4px -12px -10px; padding: 8px 12px; background: #ffe08a; color: #4a3300; font-size: 15px; font-weight: 600; text-align: left; }
+  .resvstrip.soon { animation: pulse 1.6s ease-in-out 3; }
+  @keyframes pulse { 0%, 100% { background: #ffe08a; } 50% { background: #ffb84d; } }
+  .resvstrip span { display: block; }
+  .resvwarn { background: #ffe08a; color: #4a3300; font-weight: 600; padding: 10px 12px; border-radius: 10px; margin: 8px 0; }
+  header h1 { font-size: 18px; margin: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  header .hbtn { color: #fff; padding: 6px 10px; border: 1px solid rgba(255,255,255,.5); border-radius: 8px; font-size: 14px; }
+  main { padding: 12px; padding-bottom: 96px; }
+
+  /* 登入 */
+  .login { max-width: 360px; margin: 60px auto; background: var(--card); border-radius: 14px; padding: 24px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .login h2 { margin: 0 0 16px; font-size: 20px; }
+  .login label { display: block; font-size: 14px; color: var(--quiet); margin: 12px 0 4px; }
+  input, textarea { font: inherit; width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+  .primary { background: var(--brand); color: #fff; border-radius: 10px; padding: 12px 16px; font-weight: 600; width: 100%; margin-top: 16px; }
+  .primary:disabled { opacity: .5; }
+  .ghost { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; background: #fff; }
+  .danger { color: var(--bad); }
+
+  /* 桌位 */
+  .legend { display: flex; gap: 14px; font-size: 13px; color: var(--quiet); margin: 0 0 10px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+  .tables { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
+  .table { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px; min-height: 92px; text-align: left; display: flex; flex-direction: column; gap: 2px; }
+  .table .no { font-size: 22px; font-weight: 700; }
+  .table .sub { font-size: 13px; color: var(--quiet); }
+  .table.busy { background: var(--brand-soft); border-color: var(--busy); }
+  .table.busy .amt { font-weight: 600; color: var(--brand); }
+
+  /* 點餐 */
+  .tabs { display: flex; gap: 6px; overflow-x: auto; padding: 8px 12px; background: var(--bg); position: sticky; top: 52px; z-index: 4; border-bottom: 1px solid var(--line); scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab { white-space: nowrap; padding: 8px 12px; border-radius: 999px; background: #fff; border: 1px solid var(--line); font-size: 15px; }
+  .tab { display: inline-flex; align-items: center; gap: 5px; }
+  .tab .ti { display: inline-flex; gap: 1px; }
+  .tab .ti svg { width: 20px; height: 20px; stroke-width: 2.8; }
+  .tab.on { background: var(--brand); color: #fff; border-color: var(--brand); }
+  .tab .badge { margin-left: 4px; }
+  .items { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+  .item { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 10px; text-align: left; min-height: 72px; display: flex; flex-direction: column; justify-content: space-between; position: relative; }
+  .item .nm { font-weight: 600; line-height: 1.3; }
+  .item .pr { color: var(--quiet); font-size: 14px; margin-top: 6px; }
+  .item.off { opacity: .4; }
+  .item .ic { position: absolute; right: 8px; bottom: 8px; width: 40px; height: 40px; color: var(--brand); opacity: .75; pointer-events: none; }
+  .item .ic svg { width: 100%; height: 100%; display: block; }
+  .item .ic.wide { width: auto; display: flex; align-items: center; gap: 2px; }
+  .item .ic.wide > svg, .item .ic.wide > .mix { width: 44px; height: 44px; flex: none; }
+  .item .ic .plus { font-size: 16px; font-weight: 700; }
+  .item .ic .mix { display: grid; grid-template-columns: 1fr 1fr; width: 100%; height: 100%; gap: 1px; }
+  .item .ic .mix svg { width: 100%; height: 100%; stroke-width: 3.4; }
+  .item .nm { padding-right: 4px; }
+  .item.has-ic { min-height: 92px; }
+  .item .crown { width: 18px; height: 18px; vertical-align: -2px; margin-right: 4px; }
+  .cols { display: grid; gap: 8px; align-items: start; }
+  .cols .col { display: flex; flex-direction: column; gap: 8px; }
+  .chips .br { flex-basis: 100%; height: 0; }
+  .item .cnt { position: absolute; top: -6px; right: -6px; background: var(--busy); color: #fff; border-radius: 999px; min-width: 24px; height: 24px; font-size: 13px; display: flex; align-items: center; justify-content: center; padding: 0 6px; font-weight: 700; }
+  .item.picked .nm { padding-left: 36px; }
+  .item .dec { position: absolute; top: 6px; left: 6px; width: 32px; height: 32px; border-radius: 999px; background: #fff; border: 2px solid var(--bad); color: var(--bad); font-size: 22px; font-weight: 700; line-height: 1; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+  .cartbar { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--line); padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); display: flex; gap: 10px; align-items: center; z-index: 6; }
+  .cartbar .info { flex: 1; font-size: 15px; }
+  .cartbar .info b { font-size: 18px; }
+  .cartbar .primary { width: auto; margin: 0; padding: 12px 22px; }
+
+  /* 已點 */
+  .round { background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 10px; overflow: hidden; }
+  .round h3 { margin: 0; font-size: 14px; color: var(--quiet); font-weight: 500; padding: 8px 12px; background: #faf7f3; border-bottom: 1px solid var(--line); }
+  .line { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  .line:last-child { border-bottom: none; }
+  .line .l { flex: 1; min-width: 0; }
+  .line .meta { font-size: 13px; color: var(--quiet); }
+  .line .amt { font-weight: 600; white-space: nowrap; }
+  .line.cancel .l, .line.cancel .amt { text-decoration: line-through; color: var(--quiet); }
+  .status { font-size: 12px; padding: 2px 6px; border-radius: 6px; white-space: nowrap; }
+  .status.wait { background: #fff4d6; color: var(--warn); }
+  .status.done { background: #e3f2e8; color: var(--ok); }
+  .status.cancel { background: #eee; color: var(--quiet); }
+  .totalbox { display: flex; justify-content: space-between; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; font-size: 18px; margin: 10px 0; }
+  .row-actions { display: flex; gap: 8px; }
+  .row-actions > * { flex: 1; }
+
+  /* 彈窗 */
+  .mask { position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 20; display: flex; align-items: flex-end; justify-content: center; }
+  .sheet { background: #fff; width: 100%; max-width: 560px; border-radius: 16px 16px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); max-height: 88vh; overflow-y: auto; }
+  @media (min-width: 700px) { .mask { align-items: center; } .sheet { border-radius: 16px; } }
+  .sheet h2 { margin: 0 0 4px; font-size: 20px; }
+  .sheet .hint { color: var(--quiet); font-size: 14px; margin-bottom: 8px; }
+  .group { margin-top: 14px; }
+  .group .gt { font-size: 14px; color: var(--quiet); margin-bottom: 6px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: #fff; min-width: 64px; }
+  .chip.on { border-color: var(--brand); background: var(--brand-soft); color: var(--brand); font-weight: 600; }
+  .stepper { display: flex; align-items: center; gap: 12px; }
+  .stepper button { width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line); font-size: 22px; background: #fff; }
+  .stepper span { min-width: 28px; text-align: center; font-size: 18px; font-weight: 600; }
+  .numpad { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 10px; }
+  .numpad button { padding: 14px 0; border: 1px solid var(--line); border-radius: 10px; font-size: 18px; background: #fff; }
+  .cartline { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .cartline .l { flex: 1; }
+
+  .toast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); background: rgba(43,35,32,.92); color: #fff; padding: 10px 16px; border-radius: 10px; z-index: 30; font-size: 15px; pointer-events: none; }
+  .empty { text-align: center; color: var(--quiet); padding: 60px 0; }
+
+  /* 客人點餐 */
+  header h1 { text-align: left; }
+  .gentry { max-width: 420px; margin: 28px auto 0; background: var(--card); border-radius: 16px; padding: 24px 20px; box-shadow: 0 1px 4px rgba(0,0,0,.08); text-align: center; }
+  .gentry h2 { margin: 0 0 6px; font-size: 22px; }
+  .gentry p { margin: 0 0 16px; color: var(--quiet); }
+  .gentry input { font-size: 30px; text-align: center; font-weight: 700; padding: 12px; letter-spacing: 2px; }
+  .gentry .primary { font-size: 19px; padding: 14px; }
+  .gentry .err { color: var(--bad); margin-top: 10px; font-weight: 600; min-height: 1.4em; }
+  .gentry .resume { margin-top: 14px; width: 100%; font-size: 16px; padding: 12px; }
+  .welcome { color: var(--quiet); font-size: 14px; margin: 0 0 10px; }
+  .gstat { font-size: 13px; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+  .gstat.s0 { background: #eef0f3; color: #6b7280; }
+  .gstat.s1 { background: #fff4d6; color: var(--warn); }
+  .gstat.s2 { background: #e3f2e8; color: var(--ok); }
+  .gstat.s3 { background: #eee; color: var(--quiet); }
+  .guests { margin-top: 6px; }
+  .numpad button.on { background: var(--brand); color: #fff; border-color: var(--brand); }
+  .need { color: var(--bad); font-size: 13px; margin-left: 6px; }
+  .tab.donetab { position: sticky; left: -12px; z-index: 2; background: #3b2a20; color: #fff; border-color: #3b2a20; font-weight: 700; box-shadow: 6px 0 8px -4px rgba(0,0,0,.25); }
+  .tab.donetab .badge { background: #fff; color: #3b2a20; border-radius: 999px; padding: 0 7px; font-size: 13px; margin-left: 2px; }
+  .tab.donetab.on { background: var(--brand); border-color: var(--brand); }
+  .tab.pottab { background: #fbefe2; border-color: #e5c9a8; font-weight: 600; }
+  .tab.pottab.on { background: var(--brand); border-color: var(--brand); }
+  .tabsep { align-self: center; flex: none; font-size: 12px; color: var(--quiet); padding: 0 2px 0 8px; border-left: 2px solid var(--line); white-space: nowrap; }
+  .tab .crown { width: 18px; height: 18px; }
+  .tab.hottab { border-color: #e0a526; }
+  .tabs { top: 52px; }
+  .toast { bottom: 100px; }
+  .steps { display: flex; align-items: center; gap: 4px; margin-bottom: 10px; font-size: 15px; }
+  .steps button, .steps .st3 { display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px; border-radius: 999px; color: var(--quiet); }
+  .steps i { font-style: normal; width: 20px; height: 20px; border-radius: 10px; background: #e4dbd2; color: #fff; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; }
+  .steps .on { background: var(--brand); color: #fff; font-weight: 700; }
+  .steps .on i { background: #fff; color: var(--brand); }
+  .steps .done { color: var(--brand); text-decoration: underline; }
+  .steps .done i { background: var(--brand); }
+  .steps .arr { color: var(--line); font-size: 18px; }
+  .gl { text-align: left; font-size: 14px; color: var(--quiet); margin: 14px 0 6px; font-weight: 600; }
+  .gentry .numpad { margin-top: 0; }
+  .gentry .gmore { margin-top: 8px; font-size: 16px; text-align: center; letter-spacing: 0; font-weight: 400; padding: 10px; }
+  .backpot { padding: 10px 12px; white-space: nowrap; font-weight: 600; color: var(--brand); border-color: var(--brand); }
+  .cartbar .info { line-height: 1.3; }
+  .sentbanner { background: #e3f2e8; border: 1px solid #b7dcc4; color: var(--ok); border-radius: 14px; padding: 14px 16px; margin: 2px 0 14px; text-align: center; }
+  .sentbanner b { display: block; font-size: 21px; }
+  .sentbanner span { display: block; font-size: 14px; margin-top: 4px; color: #4a6b55; }
+  .sentbanner.wait { background: #eef0f3; border-color: #d5d9e0; color: #4b5563; }
+  .moreq { text-align: center; color: var(--quiet); margin-top: 18px; font-size: 15px; }
+  .minehead { font-size: 17px !important; color: var(--quiet); }
+  .minehead { font-size: 20px; font-weight: 700; margin: 4px 0 10px; }
+  .minebtn { padding: 8px 10px; white-space: nowrap; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; }
+  .minebtn b { background: #3b2a20; color: #fff; border-radius: 999px; padding: 0 7px; font-size: 13px; }
+  #cartSend small { display: block; font-size: 12px; font-weight: 400; opacity: .9; }
+  .nbchk { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; background: #fff; }
+  .nbchk .bx { width: 22px; height: 22px; border: 2px solid #b9a99a; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 15px; color: #fff; flex: none; }
+  .nbchk.on { border-color: var(--brand, #8b4a2b); background: #fbf1e6; }
+  .nbchk.on .bx { background: var(--brand, #8b4a2b); border-color: var(--brand, #8b4a2b); }
+  .ricerow { margin-top: 8px; align-items: center; }
+  .ricerow .rl { font-size: 14px; color: var(--quiet); margin-right: 4px; }
+  .note { font-size: 13px; color: var(--quiet); text-align: center; margin: 14px 0; }
+  /* 電腦（滑鼠）：分類列換行全部顯示，不用左右滑 */
+  @media (min-width: 900px), (hover: hover) and (pointer: fine) {
+    .tabs { flex-wrap: wrap; overflow-x: visible; }
+    .tab.donetab { position: static; box-shadow: none; }
+    .tabbr { display: block !important; flex-basis: 100%; height: 0; }
+    .tabsep { border-left: none; padding-left: 0; font-weight: 700; }
+  }
+  .tabbr { display: none; }
+  /* 客人版：分類全部換行列出，手機也不用左右滑 */
+  .tabs { flex-wrap: wrap; overflow-x: visible; gap: 6px; }
+  .tab.donetab { position: static; box-shadow: none; }
+  .tab { padding: 7px 11px; }
+  .cartbar .info:empty { display: none; }
+  /* 下方所有「下一步」主按鈕一樣大：固定佔一半寬、同高度 */
+  .cartbar .primary { flex: 0 0 48%; min-height: 54px; padding: 8px 10px; white-space: nowrap; margin-left: auto !important; }
+  .cartbar .ghost { flex-shrink: 1; min-width: 0; padding-left: 10px; padding-right: 10px; }
+  /* 已選餐點 靠右，緊貼在下一步旁邊 */
+  .cartbar #cartView, .cartbar #mineBtn { margin-left: auto; font-weight: 700; }
+  .cartbar #cartView + .primary, .cartbar #mineBtn + .primary { margin-left: 0 !important; }
+  .cartbar .nextchk { padding: 8px 10px; }
+  .cartbar .nextchk small { display: block; }
+  .tabs.intabs { margin: 0 -12px 10px; }
+  /* 電腦上的下一步按鈕不要太寬 */
+  @media (min-width: 700px) { .cartbar .primary { flex-basis: 300px; } }
+  .tpad { margin: 0 0 10px; }
+  .tpad button { padding: 12px 0; }
+  .gentry input.tin2 { font-size: 18px; font-weight: 400; letter-spacing: 0; padding: 10px; }
+  .gentry .gback { display: block; margin: -8px 0 6px; padding: 4px 0; border: 0; background: none; color: var(--brand); font-size: 16px; text-align: left; }
+  /* 主要是選桌號：桌號一排 4 個、大一點；外帶放下面、不搶眼 */
+  .gentry .tpad { grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .gentry .tpad button { padding: 16px 0; font-size: 22px; font-weight: 700; }
+  .gentry .erow { display: flex; gap: 10px; margin-top: 2px; }
+  .gentry .erow button { flex: 1; padding: 12px 0; font-size: 17px; color: var(--quiet); }
+  .gentry .erow #toGo { font-weight: 700; color: var(--ink); }
+  .gentry .tobtn { display: block; margin: 4px auto 0; padding: 8px 12px; border: 0; background: none; color: var(--quiet); font-size: 15px; text-decoration: underline; }
+  .gentry .trow { display: flex; gap: 8px; }
+  .gentry .trow input { flex: 1; min-width: 0; }
+  .gentry .trow .primary { width: auto; margin: 0; padding: 10px 18px; font-size: 17px; }
+  .gentry .topick { display: block; width: 100%; margin: 0 0 12px; padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: #fff; text-align: left; }
+  .gentry .topick b { display: block; font-size: 21px; color: var(--brand); }
+  .gentry .topick span { font-size: 14px; color: var(--quiet); }
+  .gentry .numpad + .gmore { margin-top: 10px; }
+  /* 首頁美化 */
+  .gentry.ghome { padding: 0 0 20px; overflow: hidden; }
+  .ghero { background: linear-gradient(160deg, #a5582f 0%, #7a3d22 100%); color: #fff; padding: 22px 16px 18px; text-align: center; position: relative; }
+  .ghero::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 14px; background: var(--card); border-radius: 16px 16px 0 0; }
+  .ghero .gpot { width: 54px; height: 48px; color: #ffe2c4; display: block; margin: 0 auto 6px; }
+  .ghero .gname { font-size: 24px; font-weight: 800; letter-spacing: 4px; }
+  .ghero .gwel { font-size: 14px; letter-spacing: 6px; opacity: .85; margin-top: 2px; }
+  .ghome .gstep { display: flex; align-items: center; gap: 10px; margin: 6px 20px 14px; color: var(--quiet); font-size: 15px; }
+  .ghome .gstep::before, .ghome .gstep::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+  .ghome .tpad, .ghome .erow, .ghome .err, .ghome .resume { margin-left: 20px; margin-right: 20px; }
+  .ghome .resume { width: calc(100% - 40px); }
+  .ghome .tpad button { background: #fbf6f0; border-color: #ecdccb; box-shadow: 0 2px 0 #e6d3bf; color: var(--ink); }
+  .ghome .erow #toGo { background: var(--brand-soft); border-color: #e3c9a8; color: var(--brand); }
+  .gfoot { text-align: center; font-size: 13px; color: var(--quiet); line-height: 1.8; margin-top: 14px; }
+  .gentry .tpad button.tclosed, .gentry .erow button.tclosed { background: #eee9e4; color: #b5aba2; box-shadow: none; border-color: #e4dbd2; line-height: 1.05; }
+  .tclosed small { display: block; font-size: 11px; font-weight: 400; }
+  .gclosed { text-align: center; background: #fbf6f0; border: 1px solid #ecdccb; border-radius: 12px; padding: 22px 12px; margin: 16px 20px 6px; }
+  .gclosed b { display: block; font-size: 19px; color: var(--brand); margin-bottom: 6px; }
+  .gclosed span { font-size: 15px; color: var(--quiet); }
+  .gfoot a { color: var(--quiet); text-decoration: none; letter-spacing: 1px; }
+  .ghome .tpad button:active { transform: translateY(2px); box-shadow: none; background: var(--brand-soft); }
+  .gtop { background: var(--card); border-radius: 14px; box-shadow: 0 1px 4px rgba(0,0,0,.08); margin: 10px auto 0; max-width: 420px; padding: 10px 12px 12px; }
+  .gtop .gtt { display: flex; align-items: center; gap: 6px; font-weight: 700; color: var(--brand); margin-bottom: 8px; font-size: 15px; }
+  .gtop .gtt svg { width: 22px; height: 22px; }
+  .gtop .gtl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .gtop .gti { background: #fbf6f0; border: 1px solid #ecdccb; border-radius: 10px; padding: 6px 4px; text-align: center; position: relative; }
+  .gtop .gtn { position: absolute; top: -7px; left: -5px; transform: scale(.85); width: 22px; height: 22px; border-radius: 11px; background: var(--brand); color: #fff; font-size: 13px; line-height: 22px; font-weight: 700; }
+  /* 每格固定：品名一行（放不下自動縮小）、金額在下一行 */
+  .gtop .gti b { display: block; font-size: 15px; white-space: nowrap; overflow: hidden; padding: 0 4px 0 8px; }
+  .gtop .gti small { display: block; color: var(--quiet); font-size: 13px; margin-top: 1px; }
+  /* 手機一頁看完：招牌、桌號縮小一點 */
+  .gentry.ghome { margin-top: 10px; padding-bottom: 14px; }
+  .ghero { padding: 12px 16px 16px; }
+  .ghero .gpot { width: 40px; height: 34px; margin-bottom: 2px; }
+  .ghero .gname { font-size: 21px; }
+  .ghome .gstep { margin: 2px 20px 10px; }
+  .gentry .tpad { gap: 8px; }
+  .gentry .tpad button { padding: 0; height: min(52px, 6.6vh); font-size: 20px; }
+  .gentry .erow button { padding: 0; height: min(46px, 5.8vh); }
+  .gfoot { margin-top: 8px; line-height: 1.6; font-size: 12px; }
+  .ghome .err:empty { display: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">天璽石頭火鍋</h1>
+  <button id="tableBtn" class="hbtn hidden">換桌號</button>
+</header>
+<div id="tabs" class="tabs hidden"></div>
+<main id="app"><div class="empty">載入中…</div></main>
+<div id="cartbar" class="cartbar hidden"></div>
+<div id="modal"></div>
+<div id="toast" class="toast hidden"></div>
+<script>
+var G = { data: null, table: null, order: null, cart: [], tab: null, view: 'entry', pending: [] };
+var $ = function (id) { return document.getElementById(id); };
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function money(n) { return '$' + Number(n || 0).toLocaleString(); }
+function hm(t) { if (!t) return ''; var d = new Date(t); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+function toast(msg) {
+  var t = $('toast'); t.textContent = msg; t.classList.remove('hidden');
+  clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.add('hidden'); }, 1800);
+}
+function showModal(inner) {
+  $('modal').innerHTML = '<div class="mask" id="mask"><div class="sheet">' + inner + '</div></div>';
+  $('mask').onclick = function (e) { if (e.target.id === 'mask') closeModal(); };
+  var c = $('mClose'); if (c) c.onclick = closeModal;
+}
+function closeModal() { $('modal').innerHTML = ''; }
+// 這支手機的編號：同一組客人用同一支手機點；換另一支手機點，系統會當成要分開結帳的另一組
+function devId() {
+  var d = localStorage.getItem('g_dev');
+  if (!d) { d = (Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)).replace(/[^a-z0-9]/g, '').slice(0, 24); localStorage.setItem('g_dev', d); }
+  return d;
+}
+function run(action, args) {
+  args = args || {}; args.dev = devId();
+  // GitHub 版（window.GUEST_API 有值）：用一般網路連線呼叫客人點餐的 Apps Script，不帶 Google 登入，多帳號也能用
+  if (window.GUEST_API) {
+    return fetch(window.GUEST_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: action, args: args }) })
+      .then(function (r) { return r.json(); }, function () { throw new Error('網路不穩，請再試一次'); })
+      .then(function (j) { if (!j || !j.ok) throw new Error((j && j.error) || '連不到點餐系統，請洽服務人員'); return j.data; });
+  }
+  return new Promise(function (ok, no) {
+    google.script.run.withSuccessHandler(ok).withFailureHandler(no).api(action, args);
+  });
+}
+function each(sel, fn) { Array.prototype.forEach.call(document.querySelectorAll(sel), fn); }
+
+var IC_HEAD = '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">';
+var ICONS = {
+  cow: IC_HEAD +
+    '<path d="M15 15 Q10 10 12 5"/><path d="M33 15 Q38 10 36 5"/>' +
+    '<ellipse cx="9.5" cy="19" rx="5" ry="2.8" transform="rotate(-20 9.5 19)"/><ellipse cx="38.5" cy="19" rx="5" ry="2.8" transform="rotate(20 38.5 19)"/>' +
+    '<path d="M15 16 Q15 12 24 12 Q33 12 33 16 L33 30 L15 30 Z"/>' +
+    '<ellipse cx="24" cy="34" rx="11" ry="7.5" fill="var(--card)"/>' +
+    '<circle cx="19.5" cy="22" r="1.4" fill="currentColor" stroke="none"/><circle cx="28.5" cy="22" r="1.4" fill="currentColor" stroke="none"/>' +
+    '<circle cx="20" cy="34" r="1.5" fill="currentColor" stroke="none"/><circle cx="28" cy="34" r="1.5" fill="currentColor" stroke="none"/></svg>',
+  sheep: IC_HEAD +
+    '<path d="M13 22 Q8 18 12 13 Q12 7 19 8 Q24 3 29 8 Q36 7 36 13 Q40 18 35 22"/>' +
+    '<ellipse cx="10" cy="25" rx="5" ry="2.6" transform="rotate(15 10 25)"/><ellipse cx="38" cy="25" rx="5" ry="2.6" transform="rotate(-15 38 25)"/>' +
+    '<path d="M16 18 Q24 14 32 18 Q33 30 28 38 Q24 41 20 38 Q15 30 16 18 Z" fill="var(--card)"/>' +
+    '<circle cx="20.5" cy="25" r="1.4" fill="currentColor" stroke="none"/><circle cx="27.5" cy="25" r="1.4" fill="currentColor" stroke="none"/>' +
+    '<path d="M22 34 Q24 36 26 34"/></svg>',
+  pig: IC_HEAD +
+    '<path d="M12 17 L10 7 L19 12"/><path d="M36 17 L38 7 L29 12"/>' +
+    '<circle cx="24" cy="26" r="14"/>' +
+    '<ellipse cx="24" cy="30" rx="6.5" ry="4.5"/>' +
+    '<circle cx="21.8" cy="30" r="1.3" fill="currentColor" stroke="none"/><circle cx="26.2" cy="30" r="1.3" fill="currentColor" stroke="none"/>' +
+    '<circle cx="18.5" cy="22" r="1.4" fill="currentColor" stroke="none"/><circle cx="29.5" cy="22" r="1.4" fill="currentColor" stroke="none"/></svg>',
+  fish: IC_HEAD +
+    '<path d="M6 24 Q18 10 33 24 Q18 38 6 24 Z"/><path d="M33 24 L42 16 L42 32 Z"/>' +
+    '<circle cx="13" cy="22" r="1.5" fill="currentColor" stroke="none"/><path d="M20 18 Q23 24 20 30"/></svg>',
+  shrimp: IC_HEAD +
+    '<path d="M12 14 Q30 8 36 22 Q38 32 28 36"/><path d="M12 14 Q12 20 18 20 Q28 20 29 28 Q29 32 26 34"/>' +
+    '<path d="M28 36 L24 42 M28 36 L31 42"/>' +
+    '<path d="M22 12 L22 19 M29 15 L27 21 M34 21 L29 25"/>' +
+    '<path d="M12 14 Q6 10 4 4 M12 14 Q8 14 4 12"/><circle cx="15" cy="15.5" r="1.2" fill="currentColor" stroke="none"/></svg>',
+  oyster: IC_HEAD +
+    '<path d="M24 6 Q38 10 40 24 Q41 38 24 42 Q8 40 8 26 Q8 12 24 6 Z"/>' +
+    '<path d="M24 12 Q33 16 33 26 Q32 35 24 36 Q15 35 15 26 Q15 17 24 12 Z" fill="var(--card)"/>' +
+    '<path d="M20 22 Q24 19 28 22 M19 28 Q24 25 29 28"/></svg>',
+  clam: IC_HEAD +
+    '<path d="M6 32 Q8 10 24 8 Q40 10 42 32 Q24 38 6 32 Z"/>' +
+    '<path d="M24 36 L24 10 M24 36 L15 12 M24 36 L33 12 M24 36 L9 20 M24 36 L39 20"/>' +
+    '<path d="M19 36 L19 41 L29 41 L29 36"/></svg>',
+  squid: IC_HEAD +
+    '<path d="M24 4 L33 14 L33 28 Q24 32 15 28 L15 14 Z"/>' +
+    '<path d="M15 14 L9 18 L15 20 M33 14 L39 18 L33 20"/>' +
+    '<path d="M18 30 Q16 38 12 44 M22 31 Q21 38 19 45 M26 31 Q27 38 29 45 M30 30 Q32 38 36 44"/>' +
+    '<circle cx="20.5" cy="22" r="1.4" fill="currentColor" stroke="none"/><circle cx="27.5" cy="22" r="1.4" fill="currentColor" stroke="none"/></svg>',
+  meat: IC_HEAD +
+    '<path d="M10 16 Q18 6 32 9 Q44 13 40 26 Q36 38 22 39 Q8 38 7 27 Q6 21 10 16 Z"/>' +
+    '<path d="M13 22 Q22 16 34 18 M12 29 Q22 24 36 27"/><circle cx="31" cy="32" r="3"/></svg>',
+  dumpling: IC_HEAD +
+    '<path d="M6 30 Q8 14 24 13 Q40 14 42 30 Q24 36 6 30 Z"/>' +
+    '<path d="M12 21 Q14 25 16 18 Q18 23 20 15.5 Q22 21 24 14 Q26 21 28 15.5 Q30 23 32 18 Q34 25 36 21"/></svg>',
+  veg: IC_HEAD +
+    '<circle cx="24" cy="26" r="15"/><path d="M24 41 Q16 30 24 11 Q32 30 24 41"/><path d="M12 18 Q20 26 24 41 M36 18 Q28 26 24 41"/></svg>',
+  fried: IC_HEAD +
+    '<path d="M30 10 Q42 12 40 24 Q38 34 26 32 L18 40"/><path d="M30 10 Q18 8 16 20 Q15 28 26 32"/>' +
+    '<path d="M18 40 L14 44 M18 40 L13 39 M18 40 L19 45"/><path d="M23 16 L25 18 M31 18 L33 20 M22 24 L24 26 M30 25 L32 27"/></svg>',
+  drink: IC_HEAD +
+    '<path d="M13 12 L35 12 L32 42 L16 42 Z"/><path d="M14.5 22 L33.5 22"/><path d="M27 12 L31 4 L36 4"/></svg>',
+  more: IC_HEAD +
+    '<rect x="8" y="8" width="13" height="13" rx="3"/><rect x="27" y="8" width="13" height="13" rx="3"/><rect x="8" y="27" width="13" height="13" rx="3"/><rect x="27" y="27" width="13" height="13" rx="3"/></svg>',
+  receipt: IC_HEAD +
+    '<path d="M11 5 L37 5 L37 43 L33 40 L29 43 L24 40 L19 43 L15 40 L11 43 Z"/><path d="M17 15 L31 15 M17 22 L31 22 M17 29 L26 29"/></svg>',
+  leaf: IC_HEAD +
+    '<path d="M24 42 C8 34 8 14 24 6 C40 14 40 34 24 42 Z"/>' +
+    '<path d="M24 42 L24 12 M24 22 L17 16 M24 22 L31 16 M24 30 L15 24 M24 30 L33 24"/></svg>'
+};
+function iconFor(m) {
+  if (/^單點/.test(m.cat)) {
+    var n1 = m.name, k1 = '';
+    if (/牛/.test(n1)) k1 = 'cow';
+    else if (/羊/.test(n1)) k1 = 'sheep';
+    else if (/豬/.test(n1)) k1 = 'pig';
+    else if (/蝦/.test(n1)) k1 = 'shrimp';
+    else if (/蚵/.test(n1)) k1 = 'oyster';
+    else if (/蛤/.test(n1)) k1 = 'clam';
+    else if (/抽|魷|花枝|章魚/.test(n1)) k1 = 'squid';
+    else if (/魚/.test(n1)) k1 = 'fish';
+    return k1 ? '<span class="ic">' + ICONS[k1] + '</span>' : '';
+  }
+  if (!/鍋$/.test(m.name)) return '';
+  var n = m.name, meat = '', sea = '';
+  if (/牛/.test(n)) meat = 'cow';
+  else if (/羊/.test(n)) meat = 'sheep';
+  else if (/豬/.test(n)) meat = 'pig';
+  if (/海陸|海鮮/.test(n)) sea = 'mix';
+  else if (/蝦/.test(n)) sea = 'shrimp';
+  else if (/蚵/.test(n)) sea = 'oyster';
+  else if (/蛤/.test(n)) sea = 'clam';
+  else if (/魚|鯛/.test(n)) sea = 'fish';
+  var mix = '<span class="mix">' + ICONS.fish + ICONS.shrimp + ICONS.clam + ICONS.oyster + '</span>';
+  var seaHtml = sea === 'mix' ? mix : (sea ? ICONS[sea] : '');
+  if (/蔬/.test(n)) return '<span class="ic">' + ICONS.leaf + '</span>';
+  if (meat && sea) return '<span class="ic wide">' + ICONS[meat] + '<span class="plus">+</span>' + seaHtml + '</span>';
+  if (meat) return '<span class="ic">' + ICONS[meat] + '</span>';
+  if (sea) return '<span class="ic">' + seaHtml + '</span>';
+  return '';
+}
+var CROWN = '<svg class="crown" viewBox="0 0 24 24" aria-label="熱門"><path d="M3 18 L2 7 L8 11 L12 4 L16 11 L22 7 L21 18 Z" fill="#e0a526" stroke="#b07d12" stroke-width="1.2" stroke-linejoin="round"/><rect x="3" y="19" width="18" height="2.4" rx="1" fill="#b07d12"/></svg>';
+function tabIcon(c) {
+  var k = [];
+  if (c === '__done') k = ['receipt'];
+  else if (/海陸/.test(c)) k = ['cow', 'fish'];
+  else if (/肉類/.test(c)) k = ['cow'];
+  else if (/海鮮主鍋/.test(c)) k = ['fish'];
+  else if (/蔬食/.test(c)) k = ['leaf'];
+  else if (/肉/.test(c)) k = ['meat'];
+  else if (/海鮮/.test(c)) k = ['shrimp'];
+  else if (/火鍋料/.test(c)) k = ['dumpling'];
+  else if (/蔬菜/.test(c)) k = ['veg'];
+  else if (/炸/.test(c)) k = ['fried'];
+  else if (/飲/.test(c)) k = ['drink'];
+  else if (/其他/.test(c)) k = ['more'];
+  return k.length ? '<span class="ti">' + k.map(function (x) { return ICONS[x]; }).join('') + '</span>' : '';
+}
+
+
+/* ---------- 菜單資料 ---------- */
+var initP = null;
+function loadInit() {
+  initP = run('init').then(function (d) {
+    // 共鍋費由服務人員判斷，客人這邊不顯示
+    d.menu = d.menu.filter(function (m) { return !/共鍋/.test(m.name); });
+    G.data = d;
+    if (G.view === 'entry' && !$('modal').innerHTML && !/^(tIn|gMore)$/.test((document.activeElement || {}).id || '')) renderEntry();   // 菜單載入後才有桌號清單，補畫上去
+    return d;
+  });
+  initP.catch(function () { initP = null; });
+  return initP;
+}
+function categories() {
+  var seen = {}, out = [];
+  G.data.menu.forEach(function (m) { if (!seen[m.cat]) { seen[m.cat] = 1; out.push(m.cat); } });
+  return out;
+}
+function isPotCat(c) { return /主鍋/.test(c); }
+function hotAdds() {
+  return G.data.menu.map(function (m, i) { return { m: m, i: i }; }).filter(function (x) { return x.m.hot && !isPotCat(x.m.cat); })
+    .sort(function (a, b) { return (a.m.hotRank || 999) - (b.m.hotRank || 999) || a.i - b.i; }).map(function (x) { return x.m; });
+}
+function groupsFor(m) { return G.data.options.filter(function (g) { return !g.cats.length || g.cats.indexOf(m.cat) >= 0; }); }
+function menuOf(id) { return G.data.menu.filter(function (m) { return m.id === id; })[0]; }
+// 加了品項重畫畫面時，停在原本滑到的位置（長的分類滑到下面點，畫面不會跳回上面）
+function keepY(fn) { var y = window.scrollY; fn(); window.scrollTo(0, y); requestAnimationFrame(function () { if (Math.abs(window.scrollY - y) > 2) window.scrollTo(0, y); }); }
+function unitPrice(c) {
+  var m = menuOf(c.id), p = c.double && m.price2 != null ? m.price2 : m.price;
+  c.options.forEach(function (o) {
+    G.data.options.forEach(function (g) { if (g.group === o.group) g.choices.forEach(function (ch) { if (ch.name === o.name) p += ch.add; }); });
+  });
+  return p;
+}
+function cartKey(c) { return c.id + '|' + c.double + '|' + c.options.map(function (o) { return o.group + o.name; }).join(',') + '|' + (c.note || ''); }
+function addToCart(c) {
+  var k = cartKey(c), ex = G.cart.filter(function (x) { return cartKey(x) === k; })[0];
+  if (ex) ex.qty += c.qty; else G.cart.push(c);
+}
+function cartCount(id) { return G.cart.reduce(function (s, c) { return s + (c.id === id ? c.qty : 0); }, 0); }
+function describe(c) {
+  var m = menuOf(c.id), bits = [];
+  if (m.price2 != null) bits.push(c.double ? '雙份肉' : '單份肉');
+  c.options.forEach(function (o) { bits.push(o.name); });
+  if (c.note) bits.push(c.note);
+  return { name: m.name, meta: bits.join(' · ') };
+}
+
+/* ---------- 輸入桌號 ---------- */
+// 第一頁選桌號（或外帶）→ 第二頁選人數（外帶是選煮不煮，人數自動＝鍋數）
+// 客人點餐時段（伺服器設定表「客人點餐時間」，預設 11:00-20:30），一律用台灣時間算
+function guestHours() { return (G.data && G.data.hours) || { from: 660, to: 1230 }; }
+function hoursText() { var h = guestHours(), f = function (x) { return Math.floor(x / 60) + ':' + ('0' + x % 60).slice(-2); }; return f(h.from) + '–' + f(h.to); }
+function inHours() {
+  var d = new Date(Date.now() + 8 * 3600e3), t = d.getUTCHours() * 60 + d.getUTCMinutes(), h = guestHours();
+  return t >= h.from && t < h.to;
+}
+// 店員「客人點餐開關」：總開關、單桌暫停（5-2 跟著 5）
+function ctl() { return (G.data && G.data.ctl) || { all: true, closed: [] }; }
+function tableClosed(t) { return ctl().closed.indexOf(isTakeout(t) ? '外帶' : String(t).split(/[-_ ]/)[0]) >= 0; }
+function renderEntry(err) {
+  G.view = 'entry';
+  $('title').textContent = '天璽石頭火鍋';
+  $('tableBtn').classList.add('hidden');
+  $('tabs').classList.add('hidden'); $('cartbar').classList.add('hidden');
+  // 「回到 X 桌」只在 2 小時內出現，避免客人下次來誤進別組客人的桌
+  if (Date.now() - (+localStorage.getItem('g_time') || 0) > RESUME_MS) forgetTable();
+  G.wasIn = inHours();
+  var last = localStorage.getItem('g_table'), lastG = +localStorage.getItem('g_guests') || 0;
+  var tlist = (G.data && G.data.tables) || [];
+  var html;
+  if (G.entryStep === 'guests') {
+    var nums = []; for (var i = 1; i <= 10; i++) nums.push(i);
+    html = '<form class="gentry" id="tForm"><button type="button" class="gback" id="eBack">‹ 重選桌號</button><h2>' + esc(G.entryTable) + ' 桌</h2><p>請選擇用餐人數</p>' +
+      '<div class="numpad">' + nums.map(function (n) { return '<button type="button" data-gn="' + n + '">' + n + '</button>'; }).join('') + '</div>' +
+      '<input id="gMore" type="number" inputmode="numeric" min="1" class="gmore" placeholder="超過 10 位請輸入人數">' +
+      '<button class="primary" type="submit" id="gGo">開始點餐</button><div class="err">' + esc(err || '') + '</div></form>';
+  } else if (G.entryStep === 'takeout') {
+    html = '<div class="gentry"><button type="button" class="gback" id="eBack">‹ 重選桌號</button><h2>外帶</h2><p>要幫您煮好，還是生料帶回去自己煮？</p>' +
+      '<button type="button" class="topick" data-cook="1"><b>煮好帶走</b><span>廚房煮好再打包</span></button>' +
+      '<button type="button" class="topick" data-cook="0"><b>不煮</b><span>生料打包，帶回去自己煮</span></button>' +
+      '<div class="err">' + esc(err || '') + '</div></div>';
+  } else if (G.entryStep === 'other') {
+    html = '<form class="gentry" id="tForm"><button type="button" class="gback" id="eBack">‹ 重選桌號</button><h2>其他桌號</h2><p>請輸入桌號</p>' +
+      '<input id="tIn" autocomplete="off" placeholder="桌號">' +
+      '<button class="primary" type="submit" style="margin-top:12px">確定</button><div class="err">' + esc(err || '') + '</div></form>';
+  } else {
+    // 不能線上點的時候（時段外、店員按了總開關暫停），桌號換成提示
+    var shut = !G.data ? '' : !inHours() ? '<b>線上點餐時間 ' + hoursText() + '</b><span>現在請向現場服務人員點餐，謝謝！</span>' :
+      !ctl().all ? '<b>目前暫停線上點餐</b><span>請向現場服務人員點餐，謝謝！</span>' : '';
+    // 上方暖色招牌：石鍋＋熱氣圖示、店名、歡迎光臨
+    html = '<form class="gentry ghome" id="tForm"><div class="ghero">' + POT_SVG + '<div class="gname">天璽石頭火鍋</div><div class="gwel">歡迎光臨</div></div>' +
+      (shut ? '' : '<div class="gstep"><span>請選擇您的桌號</span></div>') +
+      (shut ? '<div class="gclosed">' + shut + '</div>' :
+      (tlist.length ? '<div class="numpad tpad">' + tlist.map(function (t) { var c = tableClosed(t); return '<button type="button"' + (c ? ' class="tclosed" disabled' : ' data-tn="' + esc(t) + '"') + '>' + esc(t) + (c ? '<small>暫停</small>' : '') + '</button>'; }).join('') + '</div>' : '') +
+      // 最下面一排：其他桌號、外帶（清單外的桌號另一頁打）
+      '<div class="erow"><button type="button" class="ghost' + (tableClosed('外帶') ? ' tclosed" disabled>外帶<small>暫停</small>' : '" id="toGo">外帶') + '</button><button type="button" class="ghost" id="otherGo">其他桌號</button></div>') +
+      '<div class="err">' + esc(err || '') + '</div>' +
+      (last ? '<button type="button" class="ghost resume" id="resume">回到 ' + esc(gtl(last)) + (lastG && !isTakeout(last) ? '（' + lastG + ' 位）' : '') + '</button>' : '') + '</form>';
+  }
+  // 首頁最下面放地址電話（電話可以直接點撥）
+  // 人氣加點 TOP 3，只是推薦，不能直接點
+  if (!G.entryStep && G.data) {
+    // 近 7 天實際點最多的加點（伺服器算好）；資料不夠 3 樣時用「熱門」欄補
+    // 停賣（今日售完）的不放進 TOP 3
+    var soldOut = {}; G.data.menu.forEach(function (m) { if (!m.available) soldOut[m.name] = 1; });
+    var top = (G.data.top3 || []).filter(function (x) { return !soldOut[x.name]; }).slice(0, 3);
+    hotAdds().forEach(function (m) { if (top.length < 3 && m.available && !top.some(function (x) { return x.name === m.name; })) top.push(m); });
+    if (top.length) html += '<div class="gtop"><div class="gtt">' + CROWN + '人氣加點 TOP 3</div><div class="gtl">' + top.map(function (m, i) {
+      return '<div class="gti"><span class="gtn">' + (i + 1) + '</span><b>' + esc(m.name) + '</b><small>' + money(m.price) + '</small></div>';
+    }).join('') + '</div></div>';
+  }
+  if (!G.entryStep) html += '<div class="gfoot">臺北市大安區基隆路2段160之1號1樓<br><a href="tel:0223775288">(02) 2377-5288</a></div>';
+  $('app').innerHTML = html;   // 結帳提醒放在點完餐的頁面就好，選桌號時用不到
+  // 人氣加點品名太長時縮小字，維持一行
+  each('.gti b', function (b) { var f = 15; while (b.scrollWidth > b.clientWidth && f > 10) { b.style.fontSize = (--f) + 'px'; } });
+  var toGuests = function (t) {
+    var hit = tlist.filter(function (x) { return x.toLowerCase() === t.toLowerCase(); })[0];
+    if (tlist.length && !hit) { G.entryStep = 'other'; return renderEntry('找不到「' + t + '」這一桌，請確認桌號'); }
+    if (tableClosed(hit || t)) { G.entryStep = 'other'; return renderEntry('這一桌目前暫停線上點餐，請向現場服務人員點餐'); }
+    G.entryTable = hit || t; G.entryStep = 'guests'; renderEntry(); window.scrollTo(0, 0);
+  };
+  if ($('eBack')) $('eBack').onclick = function () { G.entryStep = null; renderEntry(); };
+  each('[data-tn]', function (b) { b.onclick = function () { toGuests(b.getAttribute('data-tn')); }; });
+  if ($('otherGo')) $('otherGo').onclick = function () { G.entryStep = 'other'; renderEntry(); window.scrollTo(0, 0); if ($('tIn')) $('tIn').focus(); };
+  if ($('toGo')) $('toGo').onclick = function () { G.entryStep = 'takeout'; renderEntry(); window.scrollTo(0, 0); };
+  each('[data-gn]', function (b) { b.onclick = function () { var n = +b.getAttribute('data-gn'); G.entryStep = null; enterTable(G.entryTable, n); }; });
+  each('[data-cook]', function (b) { b.onclick = function () { G.entryStep = null; enterTakeout(b.getAttribute('data-cook') === '1'); }; });
+  if ($('tForm')) $('tForm').onsubmit = function (e) {
+    e.preventDefault();
+    if (G.entryStep === 'guests') {
+      var g = parseInt($('gMore').value, 10);
+      if (!(g > 0)) return renderEntry('請選擇用餐人數');
+      G.entryStep = null; return enterTable(G.entryTable, g);
+    }
+    var t = $('tIn').value.trim();
+    if (!t) return renderEntry('請輸入桌號');
+    toGuests(t);
+  };
+  if ($('resume')) $('resume').onclick = function () { if (isTakeout(last)) enterTakeout(null, last); else enterTable(last, lastG || 0); };
+}
+var POT_SVG = '<svg class="gpot" viewBox="0 0 64 56" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">' +
+  '<path d="M22 14c-3-4 3-6 0-10M32 14c-3-4 3-6 0-10M42 14c-3-4 3-6 0-10"/>' +
+  '<path d="M6 24h52"/><path d="M10 24c0 14 9 24 22 24s22-10 22-24"/><path d="M4 30h6M54 30h6"/><path d="M20 52h24"/></svg>';
+function isTakeout(t) { return /^外帶/.test(String(t || '')); }
+function gtl(t) { return isTakeout(t) ? String(t) : t + ' 桌'; }
+// 外帶：先點餐，第一次送出時才開單（名字像 外帶1（煮），跟店員開的一樣）
+function enterTakeout(cook, resumeName) {
+  var go = function () {
+    if (!resumeName) forgetTable();
+    G.table = resumeName || ('外帶（' + (cook ? '煮' : '不煮') + '）');
+    G.cart = []; G.order = null; G.pending = []; G.guests = 0; G.tab = null; G.step = 1;
+    G.view = 'menu'; render();
+    if (resumeName) refreshOrder();
+  };
+  if (G.data) return go();
+  $('app').innerHTML = '<div class="empty">載入菜單中…</div>';
+  (initP || loadInit()).then(go).catch(function (e) { renderEntry('連線不穩，請再按一次（' + e.message + '）'); });
+}
+function enterTable(t, guests) {
+  if (!t) return renderEntry('請輸入桌號');
+  var go = function () {
+    var hit = G.data.tables.filter(function (x) { return x.toLowerCase() === t.toLowerCase(); })[0];
+    if (!hit) return renderEntry('找不到「' + t + '」這一桌，請確認桌號');
+    if (G.table !== hit) { G.cart = []; G.order = null; G.pending = []; }
+    G.table = hit; G.guests = guests || G.guests || 1; G.tab = null; G.step = 1;
+    localStorage.setItem('g_table', hit); localStorage.setItem('g_guests', G.guests); localStorage.setItem('g_time', Date.now());
+    G.entryTable = ''; G.entryGuests = 0;
+    G.view = 'menu'; render();
+    refreshOrder();
+  };
+  if (G.data) return go();
+  $('app').innerHTML = '<div class="empty">載入菜單中…</div>';
+  (initP || loadInit()).then(go).catch(function (e) { renderEntry('連線不穩，請再按一次（' + e.message + '）'); });
+}
+// 背景抓這桌目前點了什麼
+var RESUME_MS = 2 * 3600e3;
+function forgetTable() { ['g_table', 'g_guests', 'g_time', 'g_order'].forEach(function (k) { localStorage.removeItem(k); }); }
+function refreshOrder() {
+  var t = G.table;
+  return run('table', { table: t }).then(function (o) {
+    if (G.table !== t || G.pending.length) return;
+    var mine = localStorage.getItem('g_order');
+    // 這支手機點過的單已經結帳了 → 清掉記錄，回到輸入桌號
+    // （店員把這支手機的單併到別桌時，o.mine 仍是 true，照樣接著點）
+    if (mine && (!o.open || (o.orderId !== mine && !o.mine))) {
+      forgetTable(); G.table = null; G.order = null; G.cart = [];
+      if (G.view !== 'entry') { closeModal(); renderEntry(); toast('這桌已經結帳，謝謝光臨！'); }
+      return;
+    }
+    if (o.open) { localStorage.setItem('g_order', o.orderId); localStorage.setItem('g_time', Date.now()); }
+    var same = JSON.stringify(o) === JSON.stringify(G.order);
+    G.order = o; if (!same && G.view !== 'entry' && !$('modal').innerHTML) { keepY(render); }
+  }).catch(function () {});
+}
+
+/* ---------- 點餐畫面 ---------- */
+function render() {
+  if (G.view === 'entry') return renderEntry();
+  $('title').textContent = gtl((G.order && G.order.open && G.order.table) || G.table) + (G.order && G.order.open && G.order.guests && !isTakeout(G.order.table) ? ' · ' + G.order.guests + ' 人' : '');
+  // 已經送出過餐點就不能換桌號（要換桌請店員處理），只有還沒送出時可以換
+  $('tableBtn').classList.toggle('hidden', myItems().length > 0);
+  var cats = categories();
+  var pots = cats.filter(isPotCat), adds = cats.filter(function (c) { return !isPotCat(c); });
+  if (!G.step) G.step = 1;
+  if (!G.tab || (G.tab !== '__mine' && (G.step === 1) !== isPotCat(G.tab))) G.tab = stepTab(G.step);
+  var tab = function (c, label, cls) { return '<button class="tab ' + (cls || '') + (G.tab === c ? ' on' : '') + '" data-c="' + esc(c) + '">' + label + '</button>'; };
+  var mine = myItems().filter(function (i) { return i.status !== '已取消'; }).length;
+  // 分兩步：先選鍋，再選加點，每一步只顯示那一步的分類
+  var tabs = '' +
+    (G.step === 1 ? pots.map(function (c) { return tab(c, tabIcon(c) + esc(c), 'pottab'); }).join('') :
+      (hotAdds().length ? tab('__hot', CROWN + '熱門加點', 'hottab') : '') + adds.map(function (c) { return tab(c, tabIcon(c) + esc(c)); }).join(''));
+  $('tabs').innerHTML = tabs; $('tabs').classList.remove('hidden');
+  each('.tab', function (b) { b.onclick = function () { G.tab = b.getAttribute('data-c'); render(); window.scrollTo(0, 0); if (G.tab === '__mine') refreshOrder(); }; });
+  // 分類已經全部換行列出，不用再把選中的分類捲到中間（手機上 scrollIntoView 會讓整頁往上跳）
+  // 「已點餐點」整頁只看明細，不顯示分類標籤
+  if (G.tab === '__mine') { $('tabs').classList.add('hidden'); renderMine(); } else { renderMenu(G.tab); stepStrip(); tabsBelowSteps(); }
+  renderCartBar();
+}
+// 分類列放在「① 選鍋 ② 選加點」下面、菜單正上方（往下捲時一樣固定在頂端）
+function tabsBelowSteps() {
+  var src = $('tabs'), st = document.querySelector('#app .steps');
+  if (!st || src.classList.contains('hidden') || !src.children.length) return;
+  var d = document.createElement('div');
+  d.className = 'tabs intabs';
+  while (src.firstChild) d.appendChild(src.firstChild);   // 搬過去，按鈕的點擊功能照舊
+  src.classList.add('hidden');
+  d.style.top = document.querySelector('header').offsetHeight + 'px';
+  st.parentNode.insertBefore(d, st.nextSibling);
+}
+
+function stepTab(step) {
+  var cats = categories();
+  if (step === 1) return cats.filter(isPotCat)[0] || cats[0];
+  return hotAdds().length ? '__hot' : (cats.filter(function (c) { return !isPotCat(c); })[0] || cats[0]);
+}
+function goStep(step) { G.step = step; G.tab = stepTab(step); render(); window.scrollTo(0, 0); }
+// 最上面的步驟列：① 選鍋 › ② 選加點 › ③ 確認送出，前兩步可以點回去
+function stepStrip() {
+  var d = document.createElement('div');
+  d.className = 'steps';
+  d.innerHTML = '<button data-step="1" class="' + (G.step === 1 ? 'on' : 'done') + '"><i>1</i>選鍋</button><span class="arr">›</span>' +
+    '<button data-step="2" class="' + (G.step === 2 ? 'on' : '') + '"><i>2</i>選加點</button><span class="arr">›</span>' +
+    '<span class="st3"><i>3</i>確認送出</span>';
+  $('app').insertBefore(d, $('app').firstChild);
+  each('[data-step]', function (b) { b.onclick = function () { var n = +b.getAttribute('data-step'); if (n !== G.step) goStep(n); }; });
+}
+function renderMenu(cat) {
+  var items = cat === '__hot' ? hotAdds() : G.data.menu.filter(function (m) { return m.cat === cat; });
+  var maxCol = cat === '__hot' ? 0 : items.reduce(function (a, m) { return Math.max(a, m.col || 0); }, 0);
+  var btn = function (m) {
+    var n = cartCount(m.id), ic = cat === '__hot' ? '' : iconFor(m);   // 熱門加點不放圖示
+    return '<button class="item ' + (m.available ? '' : 'off') + (ic ? ' has-ic' : '') + (n ? ' picked' : '') + '" data-id="' + esc(m.id) + '">' +
+      '<span class="nm">' + (m.hot ? CROWN : '') + esc(m.name) + '</span>' +
+      '<span class="pr">' + (m.available ? money(m.price) + (m.price2 != null ? '<br>雙份肉 ' + money(m.price2) : '') : '今日售完') + '</span>' + ic +
+      (n ? '<span class="cnt">' + n + '</span><span class="dec" data-dec="' + esc(m.id) + '">−</span>' : '') + '</button>';
+  };
+  var html = '';
+  if (maxCol > 1) {
+    var cols = [];
+    for (var c = 1; c <= maxCol; c++) cols.push('<div class="col">' + items.filter(function (m) { return (m.col || 1) === c; }).map(btn).join('') + '</div>');
+    html = '<div class="cols" style="grid-template-columns:repeat(' + maxCol + ',1fr)">' + cols.join('') + '</div>';
+  } else html = '<div class="items">' + items.map(btn).join('') + '</div>';
+  $('app').innerHTML = (isPotCat(cat) ? '<div class="welcome">每位客人點一鍋，每鍋可選一個附餐</div>' : '') + html;
+  each('.item .dec', function (d) {
+    d.onclick = function (e) {
+      e.stopPropagation();
+      var id = d.getAttribute('data-dec');
+      for (var i = G.cart.length - 1; i >= 0; i--) { if (G.cart[i].id === id) { G.cart[i].qty--; if (G.cart[i].qty <= 0) G.cart.splice(i, 1); break; } }
+      keepY(render);
+    };
+  });
+  each('.item[data-id]', function (b) {
+    b.onclick = function () {
+      var m = menuOf(b.getAttribute('data-id'));
+      if (!m.available) return toast('今日售完');
+      if (m.price2 == null && !groupsFor(m).length) {
+        addToCart({ id: m.id, double: false, options: [], qty: 1 }); toast('已加入：' + m.name);
+        keepY(render);
+      } else itemDialog(m);
+    };
+  });
+}
+// 白飯可以再選一碗／半碗（半碗記成「白飯（半碗）」）
+var RICE = '白飯', HALF_RICE = '白飯（半碗）', THIRD_RICE = '白飯（1/3碗）', NO_BALL = '不要火鍋料';
+function sameSide(v, name) { return v === name || (name === RICE && (v === HALF_RICE || v === THIRD_RICE)); }
+function riceRow(group, v) {
+  if (v !== RICE && v !== HALF_RICE && v !== THIRD_RICE) return '';
+  return '<div class="chips ricerow"><span class="rl">白飯份量</span>' + [[RICE, '一碗'], [HALF_RICE, '半碗'], [THIRD_RICE, '1/3 碗']].map(function (x) {
+    return '<button class="chip ' + (v === x[0] ? 'on' : '') + '" data-rg="' + esc(group) + '" data-rice="' + x[0] + '">' + x[1] + '</button>';
+  }).join('') + '</div>';
+}
+function itemDialog(m) {
+  var st = { double: false, options: {}, qty: 1, noBall: false };
+  var groups = groupsFor(m);
+  function draw() {
+    var html = '<h2>' + esc(m.name) + '</h2>';
+    if (m.price2 != null) html += '<div class="group"><div class="gt">肉量</div><div class="chips">' +
+      '<button class="chip ' + (!st.double ? 'on' : '') + '" data-dbl="0">單份肉 ' + money(m.price) + '</button>' +
+      '<button class="chip ' + (st.double ? 'on' : '') + '" data-dbl="1">雙份肉 ' + money(m.price2) + '</button></div></div>';
+    groups.forEach(function (g) {
+      html += '<div class="group"><div class="gt">' + esc(g.group) + (g.required && !st.options[g.group] ? '<span class="need">請選一個</span>' : '') + '</div><div class="chips">' +
+        g.choices.map(function (c) {
+          return (c.br ? '<span class="br"></span>' : '') + '<button class="chip ' + (sameSide(st.options[g.group], c.name) ? 'on' : '') + '" data-g="' + esc(g.group) + '" data-o="' + esc(c.name) + '">' + esc(c.name) + (c.add ? ' +' + c.add : '') + '</button>';
+        }).join('') + '</div>' + riceRow(g.group, st.options[g.group]) + '</div>';
+    });
+    // 鍋類：不要火鍋料
+    if (isPotCat(m.cat)) html += '<div class="group"><div class="gt">備註</div><label class="nbchk' + (st.noBall ? ' on' : '') + '" id="noBall"><span class="bx">' + (st.noBall ? '✓' : '') + '</span>' + NO_BALL + '</label></div>';
+    html += '<div class="group"><div class="gt">數量</div><div class="stepper"><button id="qm">−</button><span>' + st.qty + '</span><button id="qp">＋</button></div></div>' +
+      '<button class="primary" id="addBtn">加入</button><button class="ghost" style="width:100%;margin-top:8px" id="mClose">取消</button>';
+    var sh = document.querySelector('#modal .sheet'), top = sh ? sh.scrollTop : 0;
+    showModal(html);
+    var ns = document.querySelector('#modal .sheet'); if (ns) ns.scrollTop = top;
+    each('[data-dbl]', function (b) { b.onclick = function () { st.double = b.getAttribute('data-dbl') === '1'; draw(); }; });
+    each('[data-o]', function (b) { b.onclick = function () { st.options[b.getAttribute('data-g')] = b.getAttribute('data-o'); draw(); }; });
+    each('[data-rice]', function (b) { b.onclick = function () { st.options[b.getAttribute('data-rg')] = b.getAttribute('data-rice'); draw(); }; });
+    if ($('noBall')) $('noBall').onclick = function () { st.noBall = !st.noBall; draw(); };
+    $('qm').onclick = function () { if (st.qty > 1) { st.qty--; draw(); } };
+    $('qp').onclick = function () { st.qty++; draw(); };
+    $('addBtn').onclick = function () {
+      var miss = groups.filter(function (g) { return g.required && !st.options[g.group]; });
+      if (miss.length) return toast('請選' + miss.map(function (g) { return g.group; }).join('、'));
+      var opts = groups.filter(function (g) { return st.options[g.group]; }).map(function (g) { return { group: g.group, name: st.options[g.group] }; });
+      addToCart({ id: m.id, double: st.double, options: opts, qty: st.qty, note: st.noBall ? NO_BALL : '' });
+      closeModal(); toast('已加入：' + m.name); keepY(render);
+    };
+  }
+  draw();
+}
+function renderCartBar() {
+  var bar = $('cartbar');
+  var n = G.cart.reduce(function (s, c) { return s + c.qty; }, 0);
+  var amt = G.cart.reduce(function (s, c) { return s + unitPrice(c) * c.qty; }, 0);
+  var pots = G.cart.reduce(function (s, c) { var m = menuOf(c.id); return s + (m && isPotCat(m.cat) ? c.qty : 0); }, 0);
+  // 「已選餐點」= 這次點了、還沒送出的；已送出的在送出後的頁面彙整
+  var mineBtn = '<button class="ghost minebtn" id="mineBtn">已選餐點<b>' + n + '</b></button>';
+  // 這裡只是打開明細核對，按「確認送出」才真的送出
+  var sendBtn = '<button class="primary nextchk" id="cartSend">下一步：核對 ›<small>' + n + ' 份 ' + money(amt) + '</small></button>';
+  if (G.tab === '__mine') {
+    if (!n) { bar.classList.add('hidden'); return; }
+    bar.innerHTML = '<button class="ghost backpot" id="backMenu">‹ 回去點餐</button><div class="info"></div>' + sendBtn;
+  } else if (G.step === 1) {
+    // 已選幾鍋看「已選餐點」上的數字就好，不重複顯示
+    bar.innerHTML = '<div class="info">' + (n ? '' : '請先選鍋') + '</div>' + (n ? mineBtn : '') + '<button class="primary" id="nextBtn">下一步：選加點 ›</button>';
+  } else {
+    bar.innerHTML = '<button class="ghost backpot" id="backPot">‹ 選鍋</button>' + (n ? '<div class="info"></div>' + mineBtn + sendBtn : mineBtn + '<div class="info">還沒選加點</div>');
+  }
+  bar.classList.remove('hidden');
+  if ($('mineBtn')) $('mineBtn').onclick = function () { if (!G.cart.length) return toast('還沒有選餐點'); cartDialog(); };
+  if ($('backPot')) $('backPot').onclick = function () { goStep(1); };
+  if ($('backMenu')) $('backMenu').onclick = function () { goStep(G.step || 1); };
+  if ($('cartSend')) $('cartSend').onclick = function () { cartDialog(); };
+  if ($('nextBtn')) $('nextBtn').onclick = function () { goStep(2); };
+}
+// 送出前的明細：還可以改數量
+function cartDialog() {
+  var isNew = !(G.order && G.order.open) && !G.pending.length;
+  var amt = G.cart.reduce(function (s, c) { return s + unitPrice(c) * c.qty; }, 0);
+  var html = '<h2>核對明細 · ' + esc(gtl(G.table)) + '</h2><div class="hint">確認沒問題再按「確認送出」</div>' +
+    G.cart.map(function (c, i) {
+      var d = describe(c);
+      return '<div class="cartline"><div class="l"><div>' + esc(d.name) + '</div><div style="font-size:13px;color:var(--quiet)">' + esc(d.meta) + (d.meta ? ' · ' : '') + money(unitPrice(c)) + '</div></div>' +
+        '<div class="stepper"><button data-m="' + i + '">−</button><span>' + c.qty + '</span><button data-p="' + i + '">＋</button></div></div>';
+    }).join('') +
+    '<div class="totalbox"><span>小計</span><b>' + money(amt) + '</b></div>' +
+    '<button class="primary" id="sendIn">確認送出</button><button class="ghost" style="width:100%;margin-top:8px" id="mClose">繼續點</button>';
+  var sh = document.querySelector('#modal .sheet'), top = sh ? sh.scrollTop : 0;
+  showModal(html);
+  var ns = document.querySelector('#modal .sheet'); if (ns) ns.scrollTop = top;
+  var redraw = function () { render(); if (!G.cart.length) return closeModal(); cartDialog(); };
+  each('[data-m]', function (b) { b.onclick = function () { var i = +b.getAttribute('data-m'); G.cart[i].qty--; if (G.cart[i].qty <= 0) G.cart.splice(i, 1); redraw(); }; });
+  each('[data-p]', function (b) { b.onclick = function () { G.cart[+b.getAttribute('data-p')].qty++; redraw(); }; });
+  $('sendIn').onclick = function () {
+    send(isNew ? G.guests : null);
+  };
+}
+// 畫面先顯示「傳送中」，背景送出；失敗就把品項放回來
+function send(guests) {
+  if (!inHours()) { closeModal(); return alert('線上點餐時間是 ' + hoursText() + '，現在請向服務人員點餐，謝謝！'); }
+  var cart = G.cart, t = G.table;
+  G.cart = [];
+  var now = Date.now();
+  var local = cart.map(function (c) {
+    var d = describe(c), u = unitPrice(c);
+    return { name: d.name, spec: '', options: d.meta, qty: c.qty, amount: u * c.qty, time: now, status: '傳送中', local: true };
+  });
+  G.pending = G.pending.concat(local);
+  closeModal(); G.tab = '__mine'; render(); window.scrollTo(0, 0);
+  toast('已送出');
+  var chk = cart.map(function (c) { return { id: c.id }; });   // 開單前先讓伺服器檢查有沒有停賣的，免得開了空單
+  var p = guests ? run('open', { table: t, guests: guests, items: chk }) : Promise.resolve(G.order);
+  p.then(function (o) {
+    if (o && o.open) return o;
+    // 外帶第一次送出才開單，之後就用開好的名字（外帶1（煮））
+    if (isTakeout(t)) return run('takeout', { cook: /（煮）/.test(t), items: chk }).then(function (x) {
+      if (G.table === t) { G.table = x.table; localStorage.setItem('g_table', x.table); localStorage.setItem('g_guests', 0); }
+      t = x.table; return x;
+    });
+    return run('open', { table: t, guests: G.guests || 1, items: chk });
+  }).then(function (o) {
+    return run('submit', { table: t, orderId: o.orderId, items: cart });
+  }).then(function (o) {
+    G.pending = G.pending.filter(function (x) { return local.indexOf(x) < 0; });
+    if (o && o.open) { localStorage.setItem('g_order', o.orderId); localStorage.setItem('g_time', Date.now()); }
+    if (G.table === t) { G.order = o; render(); }
+  }).catch(function (e) {
+    G.pending = G.pending.filter(function (x) { return local.indexOf(x) < 0; });
+    // 有品項剛停賣：標成今日售完、從餐點拿掉，其他的放回去
+    // 不能線上點（時段外、店員暫停、這支手機今天被退回太多次）：品項放回，請客人找店員
+    var cl = /CLOSED\|(.*)$/.exec(e.message || '');
+    if (cl) {
+      if (G.table === t) { cart.forEach(addToCart); render(); }
+      alert(cl[1] + '，謝謝！');
+      return refreshOrder();
+    }
+    var so = /SOLDOUT\|([^|]*)\|(.*)$/.exec(e.message || '');
+    if (so) {
+      var gone = so[1].split(',');
+      G.data.menu.forEach(function (m) { if (gone.indexOf(m.id) >= 0) m.available = false; });
+      cart = cart.filter(function (c) { return gone.indexOf(c.id) < 0; });
+      if (G.table === t) { cart.forEach(addToCart); render(); }
+      alert('抱歉，' + so[2] + '，已從您的餐點拿掉。' + (cart.length ? '\n其他餐點已經放回，請再按一次「送出」。' : ''));
+      return refreshOrder();
+    }
+    if (G.table === t) { cart.forEach(addToCart); render(); }
+    alert('剛剛的點餐沒有送出去（' + e.message + '）\n品項已經放回，請再按一次「送出」，或請服務人員協助。');
+    refreshOrder();
+  });
+}
+function myItems() { return ((G.order && G.order.open && G.order.items) || []).concat(G.pending); }
+function renderMine() {
+  var list = myItems();
+  if (!list.length) {
+    $('app').innerHTML = '<div class="empty">這桌還沒有點餐<br><br><button class="primary" style="width:auto;padding:12px 28px" id="goMenu">開始點餐</button></div>';
+    $('goMenu').onclick = function () { goStep(1); };
+    return;
+  }
+  var rounds = {}, keys = [];
+  list.forEach(function (it) { var k = it.local ? 'p' + it.time : 'r' + it.round; if (!rounds[k]) { rounds[k] = []; keys.push(k); } rounds[k].push(it); });
+  var cls = { '傳送中': 's0', '等店員確認': 's0', '準備中': 's1', '已上桌': 's2', '已取消': 's3' };
+  var total = list.reduce(function (s, it) { return s + (it.status === '已取消' ? 0 : it.amount); }, 0);
+  var html = keys.map(function (k, i) {
+    var its = rounds[k];
+    return '<div class="round"><h3>' + (i === 0 ? '第 1 次點餐' : '第 ' + (i + 1) + ' 次（加點）') + '</h3>' + its.map(function (it) {
+      var meta = [it.spec, String(it.options || '').replace(/[^、]*：/g, ''), it.note].filter(function (x) { return x; }).join(' · ');
+      return '<div class="line ' + (it.status === '已取消' ? 'cancel' : '') + '"><div class="l"><div>' + esc(it.name) + ' × ' + it.qty + '</div>' + (meta ? '<div class="meta">' + esc(meta) + '</div>' : '') + '</div>' +
+        '<span class="gstat ' + (cls[it.status] || 's1') + '">' + esc(it.status) + '</span><span class="amt">' + money(it.amount) + '</span></div>';
+    }).join('') + '</div>';
+  }).join('');
+  var sending = list.some(function (it) { return it.status === '傳送中'; });
+  var cooking = list.some(function (it) { return it.status === '準備中'; });
+  var waiting = list.some(function (it) { return it.status === '等店員確認'; });
+  var head = sending ? '<div class="sentbanner wait"><b>餐點傳送中…</b><span>請稍等，送到廚房後會顯示「準備中」</span></div>' :
+    waiting ? '<div class="sentbanner wait"><b>等服務人員確認…</b><span>第一次點餐由服務人員確認後就會送到廚房，之後加點會直接送出</span></div>' :
+    '<div class="sentbanner"><b>✓ 餐點已送出' + (cooking ? '，廚房製作中' : '') + '</b><span>已送出的餐點無法取消，如需調整請洽服務人員</span></div>';
+  $('app').innerHTML = head + '<div class="minehead">' + esc(gtl((G.order && G.order.open && G.order.table) || G.table)) + ' 的餐點</div>' + html + '<div class="totalbox"><span>目前合計</span><b>' + money(total) + '</b></div>' +
+    '<div class="moreq">還想再點嗎？</div>' +
+    '<button class="primary" id="more" style="margin-top:6px">再加點</button><button class="ghost" style="width:100%;margin-top:8px" id="morePot">再加一鍋</button><div class="note">用餐愉快！餐後請至櫃台結帳。</div>';
+  $('more').onclick = function () { goStep(2); };
+  $('morePot').onclick = function () { goStep(1); };
+}
+
+// 電腦上用滑鼠滾輪也能左右捲分類列
+$('tabs').addEventListener('wheel', function (e) {
+  var t = $('tabs');
+  if (t.scrollWidth > t.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { t.scrollLeft += e.deltaY; e.preventDefault(); }
+}, { passive: false });
+$('tableBtn').onclick = function () {
+  if (G.cart.length && !confirm('還有 ' + G.cart.length + ' 項沒送出，確定要換桌號？')) return;
+  G.cart = []; G.table = null; G.order = null; G.entryStep = null; forgetTable(); renderEntry();
+};
+// 開著不動時，每 30 秒更新一次「已點餐點」（看廚房出餐了沒）
+// 開著不動時每 30 秒更新一次（看出餐了沒，也順便發現已經結帳）
+setInterval(function () { if (G.table && G.view === 'menu' && !$('modal').innerHTML) refreshOrder(); }, 30000);
+// 到了 11:00／20:30，首頁自動換成可以點或「請向服務人員點餐」
+setInterval(function () { if (G.view === 'entry' && !G.entryStep && G.data && !$('modal').innerHTML && inHours() !== G.wasIn) renderEntry(); }, 20000);
+// 每分鐘安靜地更新一次「今日售完」：頁面開著的客人也看得到店員剛停賣的品項
+setInterval(function () {
+  if (!G.data || document.hidden) return;
+  run('init').then(function (d) {
+    var on = {}, changed = false;
+    d.menu.forEach(function (m) { on[m.id] = m.available; });
+    G.data.menu.forEach(function (m) { if (m.id in on && m.available !== on[m.id]) { m.available = on[m.id]; changed = true; } });
+    if (JSON.stringify(d.top3 || []) !== JSON.stringify(G.data.top3 || [])) { G.data.top3 = d.top3; changed = true; }
+    if (JSON.stringify(d.ctl || {}) !== JSON.stringify(G.data.ctl || {})) { G.data.ctl = d.ctl; changed = true; }
+    if (!changed || $('modal').innerHTML) return;
+    if (G.view === 'entry') { if (!/^(tIn|gMore)$/.test((document.activeElement || {}).id || '')) renderEntry(); }
+    else if (G.tab !== '__mine') render();
+  }).catch(function () {});
+}, 60000);
+// 等店員確認時 10 秒看一次，確認了就馬上變「準備中」
+setInterval(function () { if (G.table && G.view === 'menu' && G.order && G.order.waiting && !$('modal').innerHTML) refreshOrder(); }, 10000);
+// 掃桌上的 QR code（網址後面帶 ?table=7）就直接到那一桌選人數；沒帶桌號就照常選桌
+function fromQr() {
+  var getLoc = function (cb) {
+    if (window.GUEST_API) {   // GitHub 版：直接讀網址
+      var m = /[?&]table=([^&#]*)/.exec(location.search);
+      return cb({ parameter: { table: m ? decodeURIComponent(m[1].replace(/\+/g, ' ')) : '' } });
+    }
+    if (window.google && google.script && google.script.url) google.script.url.getLocation(cb);
+  };
+  getLoc(function (loc) {
+    var t = String((loc && loc.parameter && loc.parameter.table) || '').trim();
+    if (!t) return;
+    (initP || loadInit()).then(function () {
+      if (G.view !== 'entry' || G.entryStep || $('modal').innerHTML) return;
+      var last = localStorage.getItem('g_table');
+      var fresh = last && Date.now() - (+localStorage.getItem('g_time') || 0) <= RESUME_MS;
+      if (!inHours() || !ctl().all) return;   // 不能線上點的時候，首頁會顯示提示
+      if (t === '外帶') {
+        if (fresh && isTakeout(last)) return;   // 剛剛點過外帶：首頁有「回到外帶」可以按
+        if (!tableClosed('外帶')) { G.entryStep = 'takeout'; renderEntry(); }
+        return;
+      }
+      var hit = G.data.tables.filter(function (x) { return x.toLowerCase() === t.toLowerCase(); })[0];
+      if (!hit || tableClosed(hit)) return;
+      if (fresh && last === hit) return enterTable(hit, +localStorage.getItem('g_guests') || 0);   // 同一桌再掃一次：直接回到點餐
+      G.entryTable = hit; G.entryStep = 'guests'; renderEntry();
+    });
+  });
+}
+loadInit();
+renderEntry();
+fromQr();
+</script>
+</body>
+</html>
