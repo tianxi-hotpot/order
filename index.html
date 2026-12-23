@@ -255,6 +255,10 @@
   /* 每格固定：品名一行（放不下自動縮小）、金額在下一行 */
   .gtop .gti b { display: block; font-size: 15px; white-space: nowrap; overflow: hidden; padding: 0 4px 0 8px; }
   .gtop .gti small { display: block; color: var(--quiet); font-size: 13px; margin-top: 1px; }
+  /* 菜單還沒載入時先留位置：淡灰色條，慢慢閃 */
+  .gtop .gti.sk b, .gtop .gti.sk small { height: 15px; margin: 3px auto; border-radius: 4px; background: #eee3d8; padding: 0; width: 70%; animation: skp 1.2s ease-in-out infinite; }
+  .gtop .gti.sk small { height: 12px; width: 40%; margin-top: 6px; }
+  @keyframes skp { 50% { opacity: .45; } }
   /* 手機一頁看完：招牌、桌號縮小一點 */
   .gentry.ghome { margin-top: 10px; padding-bottom: 14px; }
   .ghero { padding: 12px 16px 16px; }
@@ -545,6 +549,9 @@ function renderEntry(err) {
       return '<div class="gti"><span class="gtn">' + (i + 1) + '</span><b>' + esc(m.name) + '</b><small>' + money(m.price) + '</small></div>';
     }).join('') + '</div></div>';
   }
+  // 菜單還沒到：先放 TOP 3 的框和三個空白條，資料到了再填，畫面不會突然多一塊
+  if (!G.entryStep && !G.data) html += '<div class="gtop"><div class="gtt">' + CROWN + '人氣加點 TOP 3</div><div class="gtl">' +
+    [1, 2, 3].map(function (i) { return '<div class="gti sk"><span class="gtn">' + i + '</span><b></b><small></small></div>'; }).join('') + '</div></div>';
   if (!G.entryStep) html += '<div class="gfoot">臺北市大安區基隆路2段160之1號1樓<br><a href="tel:0223775288">(02) 2377-5288</a></div>';
   $('app').innerHTML = html;   // 結帳提醒放在點完餐的頁面就好，選桌號時用不到
   // 人氣加點品名太長時縮小字，維持一行
