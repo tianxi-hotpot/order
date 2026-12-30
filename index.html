@@ -119,8 +119,8 @@
   .stepper span { min-width: 28px; text-align: center; font-size: 18px; font-weight: 600; }
   .numpad { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 10px; }
   .numpad button { padding: 14px 0; border: 1px solid var(--line); border-radius: 10px; font-size: 18px; background: #fff; }
-  .cartline { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
-  .cartline .l { flex: 1; }
+  .cartline { flex-wrap: wrap; display: flex; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .cartline .l { flex: 1; min-width: 0; }
 
   .toast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); background: rgba(43,35,32,.92); color: #fff; padding: 10px 16px; border-radius: 10px; z-index: 30; font-size: 15px; pointer-events: none; }
   .empty { text-align: center; color: var(--quiet); padding: 60px 0; }
@@ -179,9 +179,13 @@
   .nbchk { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; background: #fff; }
   .nbchk .bx { width: 22px; height: 22px; border: 2px solid #b9a99a; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 15px; color: #fff; flex: none; }
   .nbchk.on { border-color: var(--brand, #8b4a2b); background: #fbf1e6; }
-  .nopep { display: inline-block; margin-top: 6px; padding: 7px 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--quiet); font-size: 14px; }
-  .nopep.on { border-color: var(--bad); background: #fdecea; color: var(--bad); font-weight: 700; }
   .nbchk.on .bx { background: var(--brand, #8b4a2b); border-color: var(--brand, #8b4a2b); }
+  .peprow { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 8px; }
+  .peprow .nbchk { padding: 8px 12px; gap: 8px; font-size: 15px; white-space: nowrap; }
+  .peprow .nbchk.on { border-color: var(--bad); background: #fdecea; color: var(--bad); font-weight: 700; }
+  .pepn { flex: 1 0 100%; padding: 10px 12px; border-radius: 10px; background: #fdf3f2; font-size: 15px; font-weight: 700; }
+  .pepn select { display: block; width: 100%; height: 46px; margin: 6px 0 0; padding: 0 10px; border: 1.5px solid var(--bad); border-radius: 10px; background: #fff; color: var(--bad); font: inherit; font-size: 17px; }
+  .peprow .nbchk.on .bx { border-color: var(--bad); background: var(--bad); }
   .ricerow { margin-top: 8px; align-items: center; }
   .ricerow .rl { font-size: 14px; color: var(--quiet); margin-right: 4px; }
   .note { font-size: 13px; color: var(--quiet); text-align: center; margin: 14px 0; }
@@ -469,9 +473,14 @@ function unitPrice(c) {
   return p;
 }
 function cartKey(c) { return c.id + '|' + c.double + '|' + c.options.map(function (o) { return o.group + o.name; }).join(',') + '|' + (c.note || ''); }
-function addToCart(c) {
+// exact：常客帶入、送出失敗放回時，兩邊「幾份不要胡椒鹽」照實相加；一般從菜單加點，原本全部不要的仍是全部不要
+function addToCart(c, exact) {
+  takePepper(c);
   var k = cartKey(c), ex = G.cart.filter(function (x) { return cartKey(x) === k; })[0];
-  if (ex) ex.qty += c.qty; else G.cart.push(c);
+  if (ex) {
+    if (exact) { var n = npOf(ex) + npOf(c); ex.qty += c.qty; if (n) ex.np = n >= ex.qty ? 'all' : n; }
+    else ex.qty += c.qty;
+  } else G.cart.push(c);
 }
 function cartCount(id) { return G.cart.reduce(function (s, c) { return s + (c.id === id ? c.qty : 0); }, 0); }
 function describe(c) {
@@ -732,23 +741,51 @@ var RICE = '白飯', HALF_RICE = '白飯（半碗）', THIRD_RICE = '白飯（1/
 function sameSide(v, name) { return v === name || (name === RICE && (v === HALF_RICE || v === THIRD_RICE)); }
 function noteParts(note) { return String(note || '').split('、').filter(function (x) { return x; }); }
 function hasTick(note, t) { return noteParts(note).indexOf(t) >= 0; }
-// 天婦羅「不要胡椒鹽」：在已選餐點／核對明細的天婦羅下面按一下。一行有好幾份時一次分出一份，再按就取消
+// 天婦羅「不要胡椒鹽」：核對明細維持一行，打勾＝全部不要；點 2 份以上可以從下拉選單選幾份不要
+// 購物車記在 np：'all' 是全部（加份數後仍是全部），數字是幾份；送出時才拆成「照常」和「不要胡椒鹽」兩列
 var NO_PEPPER = '不要胡椒鹽';
 function canNoPepper(name) { return /天婦羅/.test(name); }
-function pepperBtn(name, c, i) {
-  if (!canNoPepper(name)) return '';
-  var on = hasTick(c.note, NO_PEPPER);
-  return '<div><button class="nopep' + (on ? ' on' : '') + '" data-pep="' + i + '">' + (on ? '✓ ' : c.qty > 1 ? '其中 1 份' : '') + NO_PEPPER + '</button></div>';
+function npOf(c) { return c.np === 'all' ? c.qty : Math.min(+c.np || 0, c.qty); }
+// 備註裡寫的「不要胡椒鹽」（常客帶入、手打）換成打勾
+function takePepper(c) {
+  if (canNoPepper((menuOf(c.id) || {}).name) && hasTick(c.note, NO_PEPPER)) {
+    c.note = noteParts(c.note).filter(function (x) { return x !== NO_PEPPER; }).join('、'); c.np = 'all';
+  }
+  return c;
 }
-function noPepperMark(c) { return Object.assign({}, c, { note: noteParts(c.note).filter(function (x) { return x !== NO_PEPPER; }).join('、') }); }
-function togglePepper(i) {
-  var c = G.cart[i], on = hasTick(c.note, NO_PEPPER), x = noPepperMark(c);
-  if (!on) { x.note = noteParts(c.note).concat(NO_PEPPER).join('、'); x.qty = 1; }
-  c.qty -= x.qty;
-  var at = i + 1;
-  if (c.qty <= 0) { G.cart.splice(i, 1); at = i; }
-  var same = G.cart.filter(function (y) { return cartKey(y) === cartKey(x); })[0];
-  if (same) same.qty += x.qty; else G.cart.splice(at, 0, x);
+function splitPepper(cart) {
+  return cart.reduce(function (out, c) {
+    var n = npOf(c), a = Object.assign({}, c), b = Object.assign({}, c);
+    delete a.np; delete b.np;
+    a.qty = c.qty - n; b.qty = n; b.note = noteParts(c.note).concat(NO_PEPPER).join('、');
+    if (a.qty) out.push(a);
+    if (n) out.push(b);
+    return out;
+  }, []);
+}
+function pepperIn(c) {
+  var n = npOf(c);
+  return '<label class="nbchk' + (n ? ' on' : '') + '"><span class="bx">' + (n ? '✓' : '') + '</span>' + NO_PEPPER + '</label>' +
+    (n && c.qty > 1 ? '<label class="pepn"><span>共 ' + c.qty + ' 份，幾份不要胡椒鹽？</span><select>' + pepperOpts(c.qty, n) + '</select></label>' : '');
+}
+function pepperOpts(qty, n) {
+  var h = '';
+  for (var k = qty; k >= 1; k--) h += '<option value="' + k + '"' + (k === n ? ' selected' : '') + '>' + (k === qty ? '全部 ' + qty + ' 份都不要' : k + ' 份不要，' + (qty - k) + ' 份照常') + '</option>';
+  return h;
+}
+function pepperRow(name, c, i) { return canNoPepper(name) ? '<div class="peprow" data-pep="' + i + '">' + pepperIn(c) + '</div>' : ''; }
+// 只重畫這一小排，畫面其他地方不動
+function bindPepper() {
+  Array.prototype.forEach.call(document.querySelectorAll('[data-pep]'), function (row) {
+    var c = G.cart[+row.getAttribute('data-pep')];
+    var draw = function () {
+      row.innerHTML = pepperIn(c);
+      row.querySelector('.nbchk').onclick = function () { c.np = npOf(c) ? 0 : 'all'; draw(); };
+      var sel = row.querySelector('select');
+      if (sel) sel.onchange = function () { var v = +sel.value; c.np = v >= c.qty ? 'all' : v; };
+    };
+    draw();
+  });
 }
 function riceRow(group, v) {
   if (v !== RICE && v !== HALF_RICE && v !== THIRD_RICE) return '';
@@ -824,9 +861,9 @@ function cartDialog() {
   var amt = G.cart.reduce(function (s, c) { return s + unitPrice(c) * c.qty; }, 0);
   var html = '<h2>核對明細 · ' + esc(gtl(G.table)) + '</h2><div class="hint">確認沒問題再按「確認送出」</div>' +
     G.cart.map(function (c, i) {
-      var d = describe(noPepperMark(c));
-      return '<div class="cartline"><div class="l"><div>' + esc(d.name) + '</div><div style="font-size:13px;color:var(--quiet)">' + esc(d.meta) + (d.meta ? ' · ' : '') + money(unitPrice(c)) + '</div>' + pepperBtn(d.name, c, i) + '</div>' +
-        '<div class="stepper"><button data-m="' + i + '">−</button><span>' + c.qty + '</span><button data-p="' + i + '">＋</button></div></div>';
+      var d = describe(c);
+      return '<div class="cartline"><div class="l"><div>' + esc(d.name) + '</div><div style="font-size:13px;color:var(--quiet)">' + esc(d.meta) + (d.meta ? ' · ' : '') + money(unitPrice(c)) + '</div>' + '</div>' +
+        '<div class="stepper"><button data-m="' + i + '">−</button><span>' + c.qty + '</span><button data-p="' + i + '">＋</button></div>' + pepperRow(d.name, c, i) + '</div>';
     }).join('') +
     '<div class="totalbox"><span>小計</span><b>' + money(amt) + '</b></div>' +
     '<button class="primary" id="sendIn">確認送出</button><button class="ghost" style="width:100%;margin-top:8px" id="mClose">繼續點</button>';
@@ -836,7 +873,7 @@ function cartDialog() {
   var redraw = function () { render(); if (!G.cart.length) return closeModal(); cartDialog(); };
   each('[data-m]', function (b) { b.onclick = function () { var i = +b.getAttribute('data-m'); G.cart[i].qty--; if (G.cart[i].qty <= 0) G.cart.splice(i, 1); redraw(); }; });
   each('[data-p]', function (b) { b.onclick = function () { G.cart[+b.getAttribute('data-p')].qty++; redraw(); }; });
-  each('[data-pep]', function (b) { b.onclick = function () { togglePepper(+b.getAttribute('data-pep')); redraw(); }; });
+  bindPepper();
   $('sendIn').onclick = function () {
     send(isNew ? G.guests : null);
   };
@@ -844,10 +881,10 @@ function cartDialog() {
 // 畫面先顯示「傳送中」，背景送出；失敗就把品項放回來
 function send(guests) {
   if (!inHours()) { closeModal(); return alert('線上點餐時間是 ' + hoursText() + '，現在請向服務人員點餐，謝謝！'); }
-  var cart = G.cart, t = G.table;
+  var cart = G.cart, t = G.table, items = splitPepper(cart);
   G.cart = [];
   var now = Date.now();
-  var local = cart.map(function (c) {
+  var local = items.map(function (c) {
     var d = describe(c), u = unitPrice(c);
     return { name: d.name, spec: '', options: d.meta, qty: c.qty, amount: u * c.qty, time: now, status: '傳送中', local: true };
   });
@@ -865,7 +902,7 @@ function send(guests) {
     });
     return run('open', { table: t, guests: G.guests || 1, items: chk });
   }).then(function (o) {
-    return run('submit', { table: t, orderId: o.orderId, items: cart });
+    return run('submit', { table: t, orderId: o.orderId, items: items });
   }).then(function (o) {
     G.pending = G.pending.filter(function (x) { return local.indexOf(x) < 0; });
     if (o && o.open) { localStorage.setItem('g_order', o.orderId); localStorage.setItem('g_time', Date.now()); }
@@ -876,7 +913,7 @@ function send(guests) {
     // 不能線上點（時段外、店員暫停、這支手機今天被退回太多次）：品項放回，請客人找店員
     var cl = /CLOSED\|(.*)$/.exec(e.message || '');
     if (cl) {
-      if (G.table === t) { cart.forEach(addToCart); render(); }
+      if (G.table === t) { cart.forEach(function (c) { addToCart(c, true); }); render(); }
       alert(cl[1] + '，謝謝！');
       return refreshOrder();
     }
@@ -885,11 +922,11 @@ function send(guests) {
       var gone = so[1].split(',');
       G.data.menu.forEach(function (m) { if (gone.indexOf(m.id) >= 0) m.available = false; });
       cart = cart.filter(function (c) { return gone.indexOf(c.id) < 0; });
-      if (G.table === t) { cart.forEach(addToCart); render(); }
+      if (G.table === t) { cart.forEach(function (c) { addToCart(c, true); }); render(); }
       alert('抱歉，' + so[2] + '，已從您的餐點拿掉。' + (cart.length ? '\n其他餐點已經放回，請再按一次「送出」。' : ''));
       return refreshOrder();
     }
-    if (G.table === t) { cart.forEach(addToCart); render(); }
+    if (G.table === t) { cart.forEach(function (c) { addToCart(c, true); }); render(); }
     alert('剛剛的點餐沒有送出去（' + e.message + '）\n品項已經放回，請再按一次「送出」，或請服務人員協助。');
     refreshOrder();
   });
