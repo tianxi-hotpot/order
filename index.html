@@ -276,6 +276,82 @@
   .gentry .erow button { padding: 0; height: min(46px, 5.8vh); }
   .gfoot { margin-top: 8px; line-height: 1.6; font-size: 12px; }
   .ghome .err:empty { display: none; }
+
+  /* ===== 手機一頁看完（寬度 600 以下才套用，平板、電腦不變）=====
+     上方標題、步驟、分類固定用緊湊版；品項按鈕由 fitMenu() 依剩下的高度選 d0（最鬆）～ d3（最緊），字不縮小 */
+  @media (max-width: 600px) {
+    body:not(.entry) header { min-height: 44px; padding: 5px 10px; }
+    body:not(.entry) main { padding: 8px 10px calc(68px + env(safe-area-inset-bottom)); }
+    .cartbar { padding: 6px 10px calc(6px + env(safe-area-inset-bottom)); }
+    .cartbar .primary { min-height: 48px; padding: 4px 8px; line-height: 1.25; }
+    .steps { margin-bottom: 6px; line-height: 1.3; }
+    .steps button, .steps .st3 { padding: 5px 9px; }
+    .tabs.intabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; margin: 0 -10px 8px; padding: 0 10px 7px; }
+    .tabs.intabs .tab { justify-content: center; padding: 7px 0; border-radius: 10px; font-size: 15px; line-height: 1.3; gap: 0; }
+    .tabs.intabs .tab .ti, .tabs.intabs .tab .crown { display: none; }
+    .item { line-height: 1.3; }
+    .item .nm { line-height: 1.25; }
+    /* 點了之後左上角是「−」，皇冠先收起來，品名才不會被擠成兩行 */
+    .item.picked .crown { display: none; }
+    .item.picked .nm { padding-left: 30px; padding-right: 0; }
+    .item.picked .pr { padding-left: 30px; }   /* 價格也讓開，不被「−」壓到 */
+    .item.picked .ic { display: none; }
+    .item .dec { left: 4px; }
+    .fit.d1, .fit.d1 .col { gap: 7px; }
+    .fit.d1 .item { padding: 8px 10px; min-height: 60px; }
+    .fit.d1 .item .pr { margin-top: 3px; }
+    .fit.d2, .fit.d2 .col { gap: 6px; }
+    .fit.d2 .item { padding: 6px 9px; min-height: 54px; }
+    .fit.d2 .item .pr { margin-top: 1px; }
+    .fit.d2 .item .p2 { margin-left: 6px; font-size: 13px; }
+    .fit.d2 .item .pbr { display: none; }
+    .fit.d2 .item .ic { width: 25px; height: 25px; right: 6px; bottom: 3px; }
+    .fit.d2 .item .ic.wide { width: auto; }
+    .fit.d2 .item .ic.wide > svg, .fit.d2 .item .ic.wide > .mix { width: 26px; height: 26px; }
+    .fit.d2 .item .dec { top: 4px; }
+    .fit.d3 .item { padding: 3px 9px; min-height: 48px; }
+    .fit.d3, .fit.d3 .col { gap: 5px; }
+    /* 視窗：縮間距；「加入」「確認送出」固定在視窗最下面，內容再長也不用滑到底才按得到 */
+    .sheet { padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); max-height: 94vh; max-height: 94dvh; }
+    .sheet h2 { line-height: 1.3; margin-bottom: 0; }
+    .sheet .hint { line-height: 1.35; margin-bottom: 4px; }
+    .sheet .group { margin-top: 8px; }
+    .sheet .group .gt { margin-bottom: 4px; line-height: 1.3; }
+    .sheet .chips { gap: 7px; }
+    .sheet .chips .br ~ .chip { margin-top: -7px; }
+    .sheet .chip:not(.pickc) { padding: 8px 12px; line-height: 1.4; }
+    .sheet .ricerow { margin-top: 7px; }
+    .sheet .nbchk { padding: 8px 12px; line-height: 1.4; }
+    .sheet .cartline { padding: 7px 0; line-height: 1.35; }
+    .sheet .totalbox { padding: 8px 12px; margin: 8px 0; line-height: 1.3; }
+    .sfoot { position: sticky; bottom: calc(-12px - env(safe-area-inset-bottom)); z-index: 3; display: flex; flex-direction: row-reverse; gap: 8px; background: #fff; border-top: 1px solid var(--line);
+      margin: 8px -14px calc(-12px - env(safe-area-inset-bottom)); padding: 8px 14px calc(10px + env(safe-area-inset-bottom)); }
+    .sfoot .primary, .sfoot .ghost { width: auto !important; margin: 0 !important; min-height: 48px; padding: 6px 12px; }
+    .sfoot .primary { flex: 2; }
+    .sfoot .ghost { flex: 1; white-space: nowrap; }
+  }
+  @media (max-width: 600px) and (max-device-height: 699px) {
+    body:not(.entry) main { padding-top: 5px; }
+    .steps { margin-bottom: 4px; }
+    .tabs.intabs { margin-bottom: 6px; padding-bottom: 5px; }
+  }
+  /* 一般高度的手機：分類的小圖示放在字上面；很矮的手機（iPhone SE）只留字 */
+  @media (max-width: 600px) and (min-device-height: 700px) {
+    .tabs.intabs .tab { flex-direction: column; padding: 4px 0 3px; line-height: 1.25; }
+    .tabs.intabs .tab .ti { display: inline-flex; }
+    .tabs.intabs .tab .ti svg, .tabs.intabs .tab .crown { width: 19px; height: 19px; }
+    .tabs.intabs .tab .crown { display: block; margin: 0; }
+  }
+  /* 手機的蔬菜、火鍋料一排三個：字一樣大；「−」移到右下角，不蓋到品名 */
+  @media (max-width: 600px) {
+    .fit.c3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .fit.c3 .item.item { min-height: 58px; }
+    .fit.c3 .item.item .nm { padding-left: 0; padding-right: 0; }
+    .fit.c3 .item.item .pr { padding-left: 0; }
+    .fit.c3 .item.item.picked .crown { display: inline; }
+    .fit.c3 .item.item .dec { top: auto; left: auto; right: 3px; bottom: 3px; width: 28px; height: 28px; font-size: 20px; }
+    .fit.c3 .item.item .dec::before { content: ''; position: absolute; top: -2px; left: -12px; right: -5px; bottom: -5px; }   /* 按得到的範圍比看到的大 */
+  }
 </style>
 </head>
 <body>
@@ -510,6 +586,7 @@ function ctl() { return (G.data && G.data.ctl) || { all: true, closed: [] }; }
 function tableClosed(t) { return ctl().closed.indexOf(isTakeout(t) ? '外帶' : String(t).split(/[-_ ]/)[0]) >= 0; }
 function renderEntry(err) {
   G.view = 'entry';
+  document.body.classList.add('entry');
   $('title').textContent = '天璽石頭火鍋';
   $('tableBtn').classList.add('hidden');
   $('tabs').classList.add('hidden'); $('cartbar').classList.add('hidden');
@@ -652,6 +729,7 @@ function refreshOrder() {
 /* ---------- 點餐畫面 ---------- */
 function render() {
   if (G.view === 'entry') return renderEntry();
+  document.body.classList.remove('entry');
   $('title').textContent = gtl((G.order && G.order.open && G.order.table) || G.table) + (G.order && G.order.open && G.order.guests && !isTakeout(G.order.table) ? ' · ' + G.order.guests + ' 人' : '');
   // 已經送出過餐點就不能換桌號（要換桌請店員處理），只有還沒送出時可以換
   $('tableBtn').classList.toggle('hidden', myItems().length > 0);
@@ -671,6 +749,26 @@ function render() {
   // 「已點餐點」整頁只看明細，不顯示分類標籤
   if (G.tab === '__mine') { $('tabs').classList.add('hidden'); renderMine(); } else { renderMenu(G.tab); stepStrip(); tabsBelowSteps(); }
   renderCartBar();
+  if (G.tab !== '__mine') fitMenu(G.tab);
+}
+// 手機：先用最鬆的排法，一頁放不下就換緊一點的；都放不下就用最緊的，少滑一點
+// 同一個分類點餐途中只會變緊、不會變鬆，按鈕才不會一直跳
+var FIT = { key: '', d: 0, h: 0, w: 0 };
+function fitMenu(key) {
+  var el = document.querySelector('#app .items, #app .cols');
+  if (!el || !window.matchMedia('(max-width: 600px)').matches) return;
+  el.classList.add('fit');
+  el.classList.toggle('c3', /(蔬菜|火鍋料)$/.test(key));   // 蔬菜、火鍋料一排三個
+  // 網址列在往下滑時會收起來、畫面變高；以停在最上面時的高度為準
+  if (window.scrollY < 2 || FIT.w !== window.innerWidth || !FIT.h) { FIT.h = window.innerHeight; FIT.w = window.innerWidth; }
+  var d = FIT.key === key ? FIT.d : 0;
+  var set = function (n) { el.classList.remove('d0', 'd1', 'd2', 'd3'); el.classList.add('d' + Math.min(n, 2)); if (n === 3) el.classList.add('d3'); };
+  for (; d < 4; d++) {
+    set(d);
+    if ($('app').getBoundingClientRect().bottom + window.scrollY <= FIT.h) break;
+  }
+  if (d > 3) { d = 2; set(d); }   // 太長的分類本來就要滑，不用壓到最扁
+  FIT.key = key; FIT.d = d;
 }
 // 分類列放在「① 選鍋 ② 選加點」下面、菜單正上方（往下捲時一樣固定在頂端）
 function tabsBelowSteps() {
@@ -707,7 +805,7 @@ function renderMenu(cat) {
     var n = cartCount(m.id), ic = cat === '__hot' ? '' : iconFor(m);   // 熱門加點不放圖示
     return '<button class="item ' + (m.available ? '' : 'off') + (ic ? ' has-ic' : '') + (n ? ' picked' : '') + '" data-id="' + esc(m.id) + '">' +
       '<span class="nm">' + (m.hot ? CROWN : '') + esc(m.name) + '</span>' +
-      '<span class="pr">' + (m.available ? money(m.price) + (m.price2 != null ? '<br>雙份肉 ' + money(m.price2) : '') : '今日售完') + '</span>' + ic +
+      '<span class="pr">' + (m.available ? money(m.price) + (m.price2 != null ? '<br class="pbr"><span class="p2">雙份肉 ' + money(m.price2) + '</span>' : '') : '今日售完') + '</span>' + ic +
       (n ? '<span class="cnt">' + n + '</span><span class="dec" data-dec="' + esc(m.id) + '">−</span>' : '') + '</button>';
   };
   var html = '';
@@ -810,7 +908,7 @@ function itemDialog(m) {
     // 鍋類：不要火鍋料
     if (isPotCat(m.cat)) html += '<div class="group"><div class="gt">備註</div><label class="nbchk' + (st.noBall ? ' on' : '') + '" id="noBall"><span class="bx">' + (st.noBall ? '✓' : '') + '</span>' + NO_BALL + '</label></div>';
     html += '<div class="group"><div class="gt">數量</div><div class="stepper"><button id="qm">−</button><span>' + st.qty + '</span><button id="qp">＋</button></div></div>' +
-      '<button class="primary" id="addBtn">加入</button><button class="ghost" style="width:100%;margin-top:8px" id="mClose">取消</button>';
+      '<div class="sfoot"><button class="primary" id="addBtn">加入</button><button class="ghost" style="width:100%;margin-top:8px" id="mClose">取消</button></div>';
     var sh = document.querySelector('#modal .sheet'), top = sh ? sh.scrollTop : 0;
     showModal(html);
     var ns = document.querySelector('#modal .sheet'); if (ns) ns.scrollTop = top;
@@ -866,7 +964,7 @@ function cartDialog() {
         '<div class="stepper"><button data-m="' + i + '">−</button><span>' + c.qty + '</span><button data-p="' + i + '">＋</button></div>' + pepperRow(d.name, c, i) + '</div>';
     }).join('') +
     '<div class="totalbox"><span>小計</span><b>' + money(amt) + '</b></div>' +
-    '<button class="primary" id="sendIn">確認送出</button><button class="ghost" style="width:100%;margin-top:8px" id="mClose">繼續點</button>';
+    '<div class="sfoot"><button class="primary" id="sendIn">確認送出</button><button class="ghost" style="width:100%;margin-top:8px" id="mClose">繼續點</button></div>';
   var sh = document.querySelector('#modal .sheet'), top = sh ? sh.scrollTop : 0;
   showModal(html);
   var ns = document.querySelector('#modal .sheet'); if (ns) ns.scrollTop = top;
