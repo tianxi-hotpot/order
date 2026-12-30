@@ -179,6 +179,8 @@
   .nbchk { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; background: #fff; }
   .nbchk .bx { width: 22px; height: 22px; border: 2px solid #b9a99a; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 15px; color: #fff; flex: none; }
   .nbchk.on { border-color: var(--brand, #8b4a2b); background: #fbf1e6; }
+  .nopep { display: inline-block; margin-top: 6px; padding: 7px 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--quiet); font-size: 14px; }
+  .nopep.on { border-color: var(--bad); background: #fdecea; color: var(--bad); font-weight: 700; }
   .nbchk.on .bx { background: var(--brand, #8b4a2b); border-color: var(--brand, #8b4a2b); }
   .ricerow { margin-top: 8px; align-items: center; }
   .ricerow .rl { font-size: 14px; color: var(--quiet); margin-right: 4px; }
@@ -728,6 +730,26 @@ function renderMenu(cat) {
 // 白飯可以再選一碗／半碗（半碗記成「白飯（半碗）」）
 var RICE = '白飯', HALF_RICE = '白飯（半碗）', THIRD_RICE = '白飯（1/3碗）', NO_BALL = '不要火鍋料';
 function sameSide(v, name) { return v === name || (name === RICE && (v === HALF_RICE || v === THIRD_RICE)); }
+function noteParts(note) { return String(note || '').split('、').filter(function (x) { return x; }); }
+function hasTick(note, t) { return noteParts(note).indexOf(t) >= 0; }
+// 天婦羅「不要胡椒鹽」：在已選餐點／核對明細的天婦羅下面按一下。一行有好幾份時一次分出一份，再按就取消
+var NO_PEPPER = '不要胡椒鹽';
+function canNoPepper(name) { return /天婦羅/.test(name); }
+function pepperBtn(name, c, i) {
+  if (!canNoPepper(name)) return '';
+  var on = hasTick(c.note, NO_PEPPER);
+  return '<div><button class="nopep' + (on ? ' on' : '') + '" data-pep="' + i + '">' + (on ? '✓ ' : c.qty > 1 ? '其中 1 份' : '') + NO_PEPPER + '</button></div>';
+}
+function noPepperMark(c) { return Object.assign({}, c, { note: noteParts(c.note).filter(function (x) { return x !== NO_PEPPER; }).join('、') }); }
+function togglePepper(i) {
+  var c = G.cart[i], on = hasTick(c.note, NO_PEPPER), x = noPepperMark(c);
+  if (!on) { x.note = noteParts(c.note).concat(NO_PEPPER).join('、'); x.qty = 1; }
+  c.qty -= x.qty;
+  var at = i + 1;
+  if (c.qty <= 0) { G.cart.splice(i, 1); at = i; }
+  var same = G.cart.filter(function (y) { return cartKey(y) === cartKey(x); })[0];
+  if (same) same.qty += x.qty; else G.cart.splice(at, 0, x);
+}
 function riceRow(group, v) {
   if (v !== RICE && v !== HALF_RICE && v !== THIRD_RICE) return '';
   return '<div class="chips ricerow"><span class="rl">白飯份量</span>' + [[RICE, '一碗'], [HALF_RICE, '半碗'], [THIRD_RICE, '1/3 碗']].map(function (x) {
@@ -802,8 +824,8 @@ function cartDialog() {
   var amt = G.cart.reduce(function (s, c) { return s + unitPrice(c) * c.qty; }, 0);
   var html = '<h2>核對明細 · ' + esc(gtl(G.table)) + '</h2><div class="hint">確認沒問題再按「確認送出」</div>' +
     G.cart.map(function (c, i) {
-      var d = describe(c);
-      return '<div class="cartline"><div class="l"><div>' + esc(d.name) + '</div><div style="font-size:13px;color:var(--quiet)">' + esc(d.meta) + (d.meta ? ' · ' : '') + money(unitPrice(c)) + '</div></div>' +
+      var d = describe(noPepperMark(c));
+      return '<div class="cartline"><div class="l"><div>' + esc(d.name) + '</div><div style="font-size:13px;color:var(--quiet)">' + esc(d.meta) + (d.meta ? ' · ' : '') + money(unitPrice(c)) + '</div>' + pepperBtn(d.name, c, i) + '</div>' +
         '<div class="stepper"><button data-m="' + i + '">−</button><span>' + c.qty + '</span><button data-p="' + i + '">＋</button></div></div>';
     }).join('') +
     '<div class="totalbox"><span>小計</span><b>' + money(amt) + '</b></div>' +
@@ -814,6 +836,7 @@ function cartDialog() {
   var redraw = function () { render(); if (!G.cart.length) return closeModal(); cartDialog(); };
   each('[data-m]', function (b) { b.onclick = function () { var i = +b.getAttribute('data-m'); G.cart[i].qty--; if (G.cart[i].qty <= 0) G.cart.splice(i, 1); redraw(); }; });
   each('[data-p]', function (b) { b.onclick = function () { G.cart[+b.getAttribute('data-p')].qty++; redraw(); }; });
+  each('[data-pep]', function (b) { b.onclick = function () { togglePepper(+b.getAttribute('data-pep')); redraw(); }; });
   $('sendIn').onclick = function () {
     send(isNew ? G.guests : null);
   };
